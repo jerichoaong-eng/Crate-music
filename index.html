@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Crate music player</title>
+<meta name="claude:search" content="A music player where you add folders or sets of audio files from your device and play each as a playlist. It has shuffle, repeat, favorites, search, a spinning record and color themes.">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#0d0f16;--glass:#ffffffa8;--edge:#ffffffd0;--acc:#3b4cff;--chrome:linear-gradient(115deg,#fff 0%,#aeb6c8 18%,#f7f9ff 33%,#5d667d 48%,#dfe5f2 62%,#fff 74%,#8a93a9 88%,#fff 100%);color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--ink:#f4f6ff;--glass:#0b0d169e;--edge:#ffffff40;color-scheme:dark}}
+:root[data-theme="dark"]{--ink:#f4f6ff;--glass:#0b0d169e;--edge:#ffffff40;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0 auto;max-width:640px;background:#8d94a8;color:var(--ink);font:16px/1.4 Syne,system-ui,sans-serif;padding:16px 16px 230px}
+#bg{position:fixed;inset:0;width:100%;height:100%;z-index:-1}
+h1{font:800 clamp(3.2rem,19vw,6rem)/1 Syne,system-ui,sans-serif;margin:8px 0 18px;background:var(--chrome);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 1px #000a) drop-shadow(0 10px 18px #0007);animation:flow 7s linear infinite}
+h2,p{background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);padding:8px 16px;border-radius:18px}
+#msg:empty{display:none}
+button{font:700 .95rem Syne,system-ui,sans-serif;border:1px solid #fff;color:#0d0f16;padding:11px 17px;cursor:pointer;position:relative;overflow:hidden;background:var(--chrome);background-size:250% 100%;box-shadow:inset 0 -5px 9px #0005,inset 0 3px 5px #fff,0 6px 16px #0006;animation:flow 6s linear infinite,blob 5s ease-in-out infinite;transition:transform .35s cubic-bezier(.3,2.2,.5,1)}
+button:active{transform:scale(.9,.84)}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+.drop{position:absolute;width:20px;height:20px;margin:-10px;border-radius:50%;background:var(--acc);opacity:.55;pointer-events:none;animation:drop .6s ease-out forwards}
+.main,.on{box-shadow:inset 0 -5px 9px #0005,inset 0 3px 5px #fff,0 0 0 3px var(--acc),0 0 24px var(--acc)}
+@keyframes flow{to{background-position:-250% 0}}
+@keyframes blob{0%,100%{border-radius:28px 20px 30px 18px}50%{border-radius:18px 30px 20px 28px}}
+@keyframes drop{to{transform:scale(12);opacity:0}}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:12px 0}
+input[type=color]{width:44px;height:44px;border:3px solid #fff;border-radius:50%;padding:0;overflow:hidden;background:none}
+.item{display:flex;width:100%;gap:12px;align-items:center;text-align:left;margin:10px 0;color:var(--ink);background:var(--glass);border-color:var(--edge);backdrop-filter:blur(16px) saturate(1.5);-webkit-backdrop-filter:blur(16px) saturate(1.5);box-shadow:inset 0 2px 3px var(--edge),0 6px 16px #0004;animation:none;border-radius:24px}
+.item.on{box-shadow:0 0 0 3px var(--acc),0 0 22px var(--acc)}
+.item span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sleeve{width:54px;height:54px;flex:none;border:2px solid #fff;animation:blob 6s ease-in-out infinite;box-shadow:inset 0 0 12px #fff}
+input[type=search]{width:100%;font:inherit;color:var(--ink);padding:13px 18px;border-radius:30px;border:1px solid var(--edge);background:var(--glass);backdrop-filter:blur(14px)}
+.compact .item{padding:6px 14px;margin:4px 0}
+#bar{position:fixed;left:8px;right:8px;bottom:0;padding:12px 14px calc(12px + env(safe-area-inset-bottom,0px));background:var(--glass);border:1px solid var(--edge);border-radius:32px 32px 0 0;backdrop-filter:blur(24px) saturate(1.6);-webkit-backdrop-filter:blur(24px) saturate(1.6);box-shadow:0 -8px 30px #0006}
+#bar>div{max-width:600px;margin:auto}
+#bar .row{margin:4px 0;flex-wrap:nowrap}
+#bar button{padding:10px 12px}
+#disc{width:50px;height:50px;border-radius:50%;flex:none;border:2px solid #fff;background:conic-gradient(#fff,#666e85,#fff,#2b3040,var(--acc),#fff);box-shadow:inset 0 0 10px #000a;animation:s 2.5s linear infinite paused}
+.playing #disc{animation-play-state:running}
+.nodisc #disc{display:none}
+@keyframes s{to{transform:rotate(1turn)}}
+#now{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:700}
+#seek{width:100%;accent-color:var(--acc)}
+.ctr{justify-content:space-between}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+button{touch-action:manipulation;border-radius:50px}
+button::after,.sleeve::after,#disc::after{content:"";position:absolute;left:14%;top:9%;width:34%;height:28%;border-radius:50%;background:radial-gradient(ellipse,#fff 10%,#fff0 72%);pointer-events:none;transform:rotate(-18deg)}
+.sleeve,#disc{position:relative}
+.sleeve{animation:blob 4s ease-in-out infinite}
+#play,#prev,#next{width:58px;height:58px;padding:0!important;flex:none}
+#prev,#next{width:48px;height:48px}
+#play{width:66px;height:66px}
+#bar .ctr{gap:4px}
+#bar #shuf,#bar #rep{font-size:.72rem;padding:10px 8px}
+h2,p,#bar,input[type=search]{border-radius:40px}
+#bar{bottom:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));padding:14px!important}
+#seek{-webkit-appearance:none;appearance:none;height:12px;border-radius:20px;background:var(--chrome);box-shadow:inset 0 2px 4px #0007}
+#seek::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);border:2px solid #fff;background:radial-gradient(circle at 35% 30%,#fff,var(--acc) 70%)}
+.rip{position:fixed;width:30px;height:30px;margin:-15px;border-radius:50%;pointer-events:none;z-index:20;border:2px solid #fff;box-shadow:0 0 14px var(--acc),inset 0 0 12px var(--acc)}
+.bead{position:fixed;z-index:-1;border-radius:50%;background:radial-gradient(circle at 32% 26%,#fff 0 7%,#fff6 18%,#fff1 48%,#0003 72%,#fff9);box-shadow:0 10px 18px #0005;animation:bob 7s ease-in-out infinite alternate}
+@keyframes bob{to{transform:translate(14px,-45px) scale(1.1,.92)}}
+@media (min-width:700px){
+body{max-width:1180px;padding:28px 32px 270px;font-size:19px}
+h1{font-size:7rem}
+#view,#view>div:not(.row){display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));column-gap:16px;align-content:start}
+#view>*,#view>div:not(.row)>*{min-width:0}
+#view>:not(.item){grid-column:1/-1}
+button{font-size:1.05rem;padding:14px 22px}
+.sleeve{width:72px;height:72px}
+.compact .sleeve{width:52px;height:52px}
+#bar{left:50%;right:auto;width:min(760px,calc(100% - 48px));transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+#bar>div{max-width:none}
+#prev,#next{width:64px;height:64px}
+#play{width:84px;height:84px}
+#disc{width:64px;height:64px}
+#bar .ctr{gap:12px;justify-content:center}
+#bar #shuf,#bar #rep{font-size:1rem;padding:14px 22px}
+}
+body:not(.live) :is(h1,button,.sleeve,.bead){animation:none}
+</style></head><body>
+<canvas id="bg" aria-hidden="true"></canvas>
+<h1>Crate</h1>
+<div id="view"></div>
+<p id="msg" role="status"></p>
+<input id="files" type="file" multiple hidden>
+<input id="folder" type="file" webkitdirectory multiple hidden>
+<div id="bar"><div>
+<div class="row"><div id="disc"></div><div id="now">Nothing playing</div><button id="fav" aria-label="Favorite">♡</button></div>
+<input id="seek" type="range" min="0" max="100" value="0" aria-label="Position">
+<div class="row ctr"><button id="shuf">Shuffle</button><button id="prev" aria-label="Previous">⏮︎</button><button id="play" class="main">Play</button><button id="next" aria-label="Next">⏭︎</button><button id="rep">Repeat</button></div>
+</div></div>
+<audio id="a"></audio>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+const $=id=>document.getElementById(id),a=$('a');
+let db,lists=[],open=null,queue=[],qi=0,cur=null,shuf=false,rep=false,q='',url;
+let set={acc:'#3b4cff',theme:'auto',compact:false,disc:true};
+try{Object.assign(set,JSON.parse(localStorage.getItem('crate')||'{}'))}catch(e){}
+function look(){const r=document.documentElement;r.style.setProperty('--acc',set.acc);
+ set.theme==='auto'?r.removeAttribute('data-theme'):r.dataset.theme=set.theme;
+ document.body.classList.toggle('compact',set.compact);document.body.classList.toggle('nodisc',!set.disc);document.body.classList.toggle('live',!!set.live);
+ try{localStorage.setItem('crate',JSON.stringify(set))}catch(e){}}
+const req=r=>new Promise((y,n)=>{r.onsuccess=()=>y(r.result);r.onerror=()=>n(r.error)});
+const store=(s,m='readonly')=>db.transaction(s,m).objectStore(s);
+const say=t=>$('msg').textContent=t;
+function el(tag,text,cls,fn){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;if(fn)e.onclick=fn;return e}
+function row(...c){const d=el('div','','row');d.append(...c);return d}
+function hue(s){let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))%360;return h}
+function render(){
+ const v=$('view');v.textContent='';
+ if(!open){
+  const acc=el('input');acc.type='color';acc.value=set.acc;acc.setAttribute('aria-label','Accent color');acc.oninput=()=>{set.acc=acc.value;look()};
+  v.append(row(el('button','Add folder','main',()=>$('folder').click()),el('button','Add songs','main',()=>$('files').click())),
+  row(acc,el('button','Theme: '+set.theme,'',()=>{set.theme={auto:'light',light:'dark',dark:'auto'}[set.theme];look();render()}),
+  el('button',set.compact?'Roomy list':'Compact list','',()=>{set.compact=!set.compact;look();render()}),
+  el('button',set.disc?'Hide record':'Show record','',()=>{set.disc=!set.disc;look()||render()}),el('button',set.live?'Motion: on':'Motion: off','',()=>{set.live=!set.live;look();render()})));
+  if(!lists.length)v.append(el('p','No playlists yet. Tap Add songs, open a folder in Files and select the songs inside it.'));
+  for(const l of lists){const b=el('button','','item',()=>{open=l;q='';render()});
+   const s=el('div','','sleeve');s.style.background=`linear-gradient(135deg,hsl(${hue(l.name)} 70% 55%),hsl(${hue(l.name)+60} 70% 35%))`;
+   b.append(s,el('span',l.name),el('small',l.songs.length+' songs'));v.append(b)}
+  return}
+ const s=el('input');s.type='search';s.placeholder='Search this playlist';s.value=q;
+ const box=el('div');
+ const fill=()=>{box.textContent='';for(const t of open.songs.filter(t=>t.name.toLowerCase().includes(q.toLowerCase()))){
+  box.append(Object.assign(el('button','','item'+(cur&&cur.id===t.id?' on':''),()=>{queue=open.songs.slice();start(queue.findIndex(x=>x.id===t.id))}),{innerHTML:''}));
+  box.lastChild.append(el('span',t.name),el('small',t.fav?'♥':''))}};
+ s.oninput=()=>{q=s.value;fill()};
+ let sure=false;
+ const del=el('button','Delete playlist','',async()=>{if(!sure){sure=true;del.textContent='Tap again to delete';return}
+  for(const t of open.songs)await req(store('songs','readwrite').delete(t.id));
+  await req(store('lists','readwrite').delete(open.id));lists=lists.filter(l=>l!==open);open=null;render()});
+ v.append(row(el('button','Back','',()=>{open=null;render()}),el('button','Rename','',()=>{
+   const i=el('input');i.value=open.name;i.type='search';i.setAttribute('aria-label','New name');
+   i.onchange=async()=>{open.name=i.value.trim()||open.name;await save(open);render()};v.prepend(i);i.focus()}),del),el('h2',open.name),s,box);
+ fill()}
+const save=l=>req(store('lists','readwrite').put(l));
+const types={mp3:'audio/mpeg',m4a:'audio/mp4',m4b:'audio/mp4',mp4:'video/mp4',aac:'audio/aac',wav:'audio/wav',flac:'audio/flac',ogg:'audio/ogg',oga:'audio/ogg',opus:'audio/ogg',webm:'audio/webm',aif:'audio/aiff',aiff:'audio/aiff',caf:'audio/x-caf'};
+const ext=n=>n.split('.').pop().toLowerCase();
+const playable=f=>f.type.startsWith('audio')||!!types[ext(f.name)];
+async function add(input){
+ const picked=[...input.files];input.value='';
+ const loose=picked.filter(playable);let made=0;
+ if(loose.length){await makeList((loose[0].webkitRelativePath||'').split('/')[0]||'Playlist '+(lists.length+1),loose);made++}
+ for(const z of picked.filter(f=>ext(f.name)==='zip')){
+  try{say('Opening '+z.name);const zip=await JSZip.loadAsync(z),out=[];
+   for(const e of Object.values(zip.files)){const n=e.name.split('/').pop();
+    if(e.dir||n.startsWith('._')||!types[ext(n)])continue;
+    out.push(new File([await e.async('blob')],n,{type:types[ext(n)]}))}
+   if(out.length){await makeList(z.name.replace(/\.zip$/i,''),out);made++}
+  }catch(e){say('Could not open '+z.name+'. It may be damaged, password protected or too large.');return}}
+ if(!made)say('No music found. Choose audio files or a zip that contains them.')}
+async function makeList(name,fs){
+ const l={id:Date.now(),name,songs:[]};
+ fs.sort((x,y)=>x.name.localeCompare(y.name,undefined,{numeric:true}));
+ navigator.storage?.persist?.();
+ try{for(let i=0;i<fs.length;i++){say(`Saving ${i+1} of ${fs.length}`);const id=l.id+'-'+i,song={buf:await fs[i].arrayBuffer(),type:fs[i].type||types[ext(fs[i].name)]};
+  await req(store('songs','readwrite').put(song,id));l.songs.push({id,name:fs[i].name.replace(/\.\w+$/,'')})}
+ }catch(e){say('Storage filled up, so only some songs were saved.')}
+ if(l.songs.length){await save(l);lists.push(l);if($('msg').textContent.startsWith('Saving'))say('');open=l;render()}}
+let nxt=null,tick=0;
+async function load(id){const v=await req(store('songs').get(id));return v&&(v.buf?new Blob([v.buf],{type:v.type}):v)}
+function pick(){let i=qi+1;if(shuf&&queue.length>1)do{i=Math.floor(Math.random()*queue.length)}while(i===qi);return i%queue.length}
+async function prep(){const n=++tick;nxt=null;const i=pick(),b=await load(queue[i].id);if(n===tick&&b)nxt={i,b}}
+function play(i,b){qi=i;cur=queue[i];URL.revokeObjectURL(url);url=URL.createObjectURL(b);a.src=url;say('');
+ a.play().catch(()=>say('Tap Play to start.'));$('now').textContent=cur.name;$('fav').textContent=cur.fav?'♥':'♡';
+ if('mediaSession'in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:cur.name,artist:'Crate'});
+ prep();if(open)render()}
+async function start(i){const b=await load(queue[i].id);b?play(i,b):say('That song is missing. Add it again.')}
+function next(){if(!queue.length)return;nxt?play(nxt.i,nxt.b):start(pick())}
+function back(){if(!queue.length)return;a.currentTime>3?a.currentTime=0:start((qi-1+queue.length)%queue.length)}
+if(navigator.audioSession)navigator.audioSession.type='playback';
+a.onerror=()=>say('This device cannot play that file. Try MP3 or M4A.');
+$('play').onclick=()=>{if(!cur){const l=open||lists[0];if(l){queue=l.songs.slice();start(0)}return}a.paused?a.play():a.pause()};
+$('next').onclick=next;$('prev').onclick=back;
+$('shuf').onclick=e=>{shuf=!shuf;e.target.className=shuf?'on':'';if(cur)prep()};
+$('rep').onclick=e=>{rep=!rep;a.loop=rep;e.target.className=rep?'on':''};
+$('fav').onclick=async()=>{if(!cur)return;cur.fav=!cur.fav;const l=lists.find(l=>l.songs.some(t=>t.id===cur.id));
+ if(l){l.songs.find(t=>t.id===cur.id).fav=cur.fav;await save(l)}$('fav').textContent=cur.fav?'♥':'♡';if(open)render()};
+a.onplay=a.onpause=()=>{document.body.classList.toggle('playing',!a.paused);$('play').textContent=a.paused?'Play':'Pause'};
+a.ontimeupdate=()=>{$('seek').value=a.currentTime/a.duration*100||0};
+$('seek').oninput=e=>{if(a.duration)a.currentTime=e.target.value/100*a.duration};
+a.onended=next;
+if('mediaSession'in navigator){const m=navigator.mediaSession;m.setActionHandler('nexttrack',next);m.setActionHandler('previoustrack',back);m.setActionHandler('play',()=>a.play());m.setActionHandler('pause',()=>a.pause())}
+$('files').onchange=e=>add(e.target);$('folder').onchange=e=>add(e.target);
+look();
+const o=indexedDB.open('crate',1);
+o.onupgradeneeded=()=>{o.result.createObjectStore('lists',{keyPath:'id'});o.result.createObjectStore('songs')};
+req(o).then(async d=>{db=d;lists=await req(store('lists').getAll());render()}).catch(()=>say('This browser is blocking storage. Turn off private browsing and reload.'));
+</script><script>
+(()=>{const c=document.getElementById('bg'),g=c.getContext('webgl');
+if(!g){c.style.background='linear-gradient(135deg,#dfe4f0,#4b5268,#f5f7ff,#2a2f40)';return}
+const p=g.createProgram();
+for(const[t,src]of[[g.VERTEX_SHADER,'attribute vec2 v;void main(){gl_Position=vec4(v,0,1);}'],[g.FRAGMENT_SHADER,`precision mediump float;uniform vec2 r,m;uniform float t,d;uniform vec3 a;
+void main(){vec2 u=(gl_FragCoord.xy*2.-r)/min(r.x,r.y);float k=length(u-m);u+=.18*sin(k*14.-t*4.)*exp(-k*3.);
+for(float i=1.;i<5.;i++){u.x+=.6/i*sin(i*1.7*u.y+t*.35+i);u.y+=.5/i*cos(i*1.5*u.x-t*.28);}
+float w=sin(u.x*2.2+u.y*1.6);float s=.5+.5*w;s=pow(s,1.6)+pow(1.-abs(w),12.)*.6;
+vec3 col=mix(vec3(.12,.14,.2),vec3(.93,.95,1.),s);col+=a*pow(.5+.5*sin(u.y*3.-u.x),4.)*.45;
+col*=mix(1.05,.48,d);gl_FragColor=vec4(col,1.);}`]]){const o=g.createShader(t);g.shaderSource(o,src);g.compileShader(o);g.attachShader(p,o)}
+g.linkProgram(p);g.useProgram(p);g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());
+g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),g.STATIC_DRAW);g.enableVertexAttribArray(0);g.vertexAttribPointer(0,2,g.FLOAT,false,0,0);
+const U=n=>g.getUniformLocation(p,n),still=matchMedia('(prefers-reduced-motion:reduce)').matches;let m=[9,9];
+addEventListener('pointerdown',move);addEventListener('pointermove',move);
+function move(e){const n=Math.min(innerWidth,innerHeight);m=[(e.clientX*2-innerWidth)/n,(innerHeight-e.clientY*2)/n]}
+addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b)return;const r=b.getBoundingClientRect(),d=document.createElement('i');d.className='drop';d.style.left=e.clientX-r.left+'px';d.style.top=e.clientY-r.top+'px';b.append(d);setTimeout(()=>d.remove(),600)});
+let T=4,last=0,until=0,key='';addEventListener('pointerdown',()=>until=performance.now()+1800);
+function frame(ms){requestAnimationFrame(frame);const on=!still&&(document.body.classList.contains('live')||ms<until);if(on)T+=Math.min(ms-last,50)/1000;last=ms;const w=innerWidth*.75|0,h=innerHeight*.75|0;if(c.width!==w||c.height!==h){c.width=w;c.height=h;g.viewport(0,0,w,h)}
+const R=document.documentElement,th=R.dataset.theme,dark=th?th==='dark':matchMedia('(prefers-color-scheme:dark)').matches,x=parseInt((R.style.getPropertyValue('--acc')||'#3b4cff').slice(1),16);
+const k=[w,h,dark,x].join();if(!on&&k===key)return;key=k;g.uniform2f(U('r'),w,h);g.uniform2f(U('m'),m[0],m[1]);g.uniform1f(U('t'),T);g.uniform1f(U('d'),dark?1:0);g.uniform3f(U('a'),(x>>16)/255,(x>>8&255)/255,(x&255)/255);
+g.drawArrays(g.TRIANGLES,0,3)}requestAnimationFrame(frame)})();
+</script>
+<script>
+(()=>{const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+for(let i=0;i<9;i++){const d=document.createElement('div'),z=18+Math.random()*60;d.className='bead';d.setAttribute('aria-hidden','true');
+ d.style.cssText=`width:${z}px;height:${z}px;left:${Math.random()*90}%;top:${Math.random()*85}%;animation-delay:-${i}s`;document.body.append(d)}
+if(calm)return;
+let held=null,x=0,y=0;
+const jelly=b=>b.animate([{transform:'scale(1)'},{transform:'scale(1.18,.8)'},{transform:'scale(.86,1.14)'},{transform:'scale(1.07,.94)'},{transform:'scale(1)'}],{duration:600,easing:'ease-out'});
+addEventListener('pointerdown',e=>{
+ for(let i=0;i<3;i++){const r=document.createElement('i');r.className='rip';r.style.left=e.clientX+'px';r.style.top=e.clientY+'px';document.body.append(r);
+  r.animate([{transform:'scale(.2)',opacity:1},{transform:`scale(${5+i*2})`,opacity:0}],{duration:700+i*200,delay:i*90,easing:'ease-out',fill:'both'}).onfinish=()=>r.remove()}
+ held=e.target.closest('button');if(held){x=e.clientX;y=e.clientY;jelly(held)}});
+addEventListener('pointermove',e=>{if(held){const c=v=>Math.max(-14,Math.min(14,v*.4));held.style.translate=c(e.clientX-x)+'px '+c(e.clientY-y)+'px'}});
+const drop=()=>{if(held){held.style.translate='';held=null}};
+addEventListener('pointerup',drop);addEventListener('pointercancel',drop);
+})();
+</script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');</script>
+</body></html>
