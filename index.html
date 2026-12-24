@@ -220,8 +220,6 @@
     color: #030712;
   }
 
-  .folder-picker { position: relative; display: inline-flex; }
-
   .pick input[type="file"] {
     position: absolute;
     inset: 0;
@@ -922,65 +920,26 @@ const audioTypes = {
 const ext = n => n.split('.').pop().toLowerCase();
 
 function picker(text, folder, targetList) {
-  // Keep the file input alive only for this picker, and open it from a real
-  // button click. Reset its value BEFORE opening so selecting the same folder
-  // again still works on Safari/iOS.
-  const wrap = el('span', null, 'folder-picker');
-  const button = el('button', text, 'pick');
-  button.type = 'button';
-
-  const input = document.createElement('input');
-  input.type = 'file';
-  input.multiple = true;
-  input.accept = 'audio/*,.mp3,.m4a,.m4b,.mp4,.aac,.wav,.flac,.ogg,.opus,.webm,.aif,.aiff,.caf,.zip';
-  if (folder) {
-    input.setAttribute('webkitdirectory', '');
-    input.setAttribute('directory', '');
-    input.webkitdirectory = true;
-  }
-  input.setAttribute('aria-label', text);
-  // Visually hidden, but not display:none: this is more compatible with
-  // mobile Safari's native file chooser.
-  input.style.position = 'absolute';
-  input.style.width = '1px';
-  input.style.height = '1px';
-  input.style.opacity = '0';
-  input.style.left = '-10000px';
-  input.style.pointerEvents = 'none';
-
-  button.addEventListener('click', () => {
-    input.value = '';
-    input.click();
-  });
-
-  input.addEventListener('change', async () => {
-    const picked = Array.from(input.files || []);
-    // Clear immediately so the same folder/files can be selected next time.
-    input.value = '';
-    if (!picked.length) return;
-    button.disabled = true;
-    try {
-      await addFiles(picked, targetList);
-    } catch (e) {
-      console.error('Import failed:', e);
-      say('Could not save files. Check available device storage and try again.');
-    } finally {
-      button.disabled = false;
-      render();
-    }
-  });
-
-  wrap.append(button, input);
-  return wrap;
+  const l = el('label', text, 'pick');
+  const i = el('input');
+  i.type = 'file';
+  i.multiple = true;
+  if (folder) i.webkitdirectory = true;
+  i.setAttribute('aria-label', text);
+  i.onchange = async () => {
+    try { await addFiles([...i.files], targetList); }
+    catch (e) { say('Could not save files. Storage may be full.'); }
+    render();
+  };
+  l.append(i);
+  return l;
 }
 
 async function addFiles(picked, targetList) {
   navigator.storage?.persist?.();
   const loose = picked.filter(f => audioTypes[ext(f.name)] && !f.name.startsWith('._'));
   if (loose.length) {
-    const relative = (loose[0].webkitRelativePath || '').replace(/^\\/+/, '');
-    const folderName = relative.includes('/') ? relative.split('/')[0] : '';
-    const pName = folderName || ('Playlist ' + (lists.length + 1));
+    const pName = (loose[0].webkitRelativePath || '').split('/')[0] || ('Playlist ' + (lists.length + 1));
     await putFiles(targetList, pName, loose);
   }
   const zips = picked.filter(f => ext(f.name) === 'zip');
@@ -1009,28 +968,16 @@ async function addFiles(picked, targetList) {
 }
 
 async function putFiles(targetList, name, fs) {
-  if (!fs.length) return;
-  const l = targetList || { id: Date.now(), name: name || ('Playlist ' + (lists.length + 1)), songs: [] };
-  if (!Array.isArray(l.songs)) l.songs = [];
-  if (!lists.includes(l)) lists.push(l);
-
+  const l = targetList || { id: Date.now(), name, songs: [] };
   fs.sort((x, y) => x.name.localeCompare(y.name, undefined, { numeric: true }));
-  let saved = 0;
   for (let i = 0; i < fs.length; i++) {
-    const file = fs[i];
-    const fileExt = ext(file.name);
-    if (!audioTypes[fileExt] || file.name.startsWith('._')) continue;
-
     say(`Saving ${i + 1} of ${fs.length}`);
-    const id = Date.now() + '-' + i + '-' + Math.random().toString(36).slice(2, 8);
-    const buf = await file.arrayBuffer();
-    await req(store('songs', 'readwrite').put({ buf, type: audioTypes[fileExt] }, id));
-    l.songs.push({ id, name: file.name.replace(/\\.\\w+$/, '') });
+    const id = Date.now() + '-' + i + '-' + Math.random().toString(36).slice(2, 6);
+    const buf = await fs[i].arrayBuffer();
+    await req(store('songs', 'readwrite').put({ buf, type: audioTypes[ext(fs[i].name)] }, id));
+    l.songs.push({ id, name: fs[i].name.replace(/\.\w+$/, '') });
     await save(l);
-    saved++;
-  }
-  if (!saved && !targetList && !l.songs.length) {
-    lists = lists.filter(item => item !== l);
+    if (!lists.includes(l)) lists.push(l);
   }
 }
 
