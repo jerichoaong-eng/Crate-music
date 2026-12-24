@@ -29,12 +29,20 @@ label.set{display:block;margin:12px 0}
 #planet{width:54px;height:54px;border-radius:50%;flex:none;position:relative;background-size:200% 100%;box-shadow:inset -12px -8px 16px #000c,0 0 16px var(--acc);animation:spin 6s linear infinite paused}
 .playing #planet{animation-play-state:running}
 @keyframes spin{to{background-position:-200% 0}}
-.earth{background-image:radial-gradient(ellipse 18% 24% at 25% 40%,#3fae5a 98%,#0000),radial-gradient(ellipse 14% 30% at 65% 60%,#3fae5a 98%,#0000),linear-gradient(#dff,#1765c9 18% 82%,#dff)}
-.mars{background-image:radial-gradient(circle at 30% 35%,#7a2a12 9%,#0000 10%),radial-gradient(circle at 70% 65%,#8f3418 14%,#0000 15%),linear-gradient(#e8a06a,#c1502a,#8a3218)}
-.moon{background-image:radial-gradient(circle at 25% 30%,#777 10%,#0000 11%),radial-gradient(circle at 60% 70%,#888 13%,#0000 14%),radial-gradient(circle at 80% 30%,#808080 7%,#0000 8%),linear-gradient(#ccc,#ccc)}
-.sun{background-image:radial-gradient(ellipse 20% 12% at 40% 40%,#ff6a00,#0000),radial-gradient(ellipse 25% 15% at 75% 70%,#ff8a00,#0000),linear-gradient(#ffd84a,#ffb31a)}
-.saturn{background-image:repeating-linear-gradient(#e9cf9a 0 6px,#b8935f 6px 10px,#d9b97e 10px 14px)}
-#planet.saturn::after{content:"";position:absolute;left:-10px;right:-10px;top:22px;height:11px;border:2px solid #f3dfb4;border-radius:50%;transform:rotate(-18deg)}
+button::after,.pick::after{content:"";position:absolute;top:0;bottom:0;width:40%;left:-60%;background:linear-gradient(100deg,#0000,#ffffff40,#0000);pointer-events:none;animation:sheen 4.5s ease-in-out infinite}
+button,.pick{position:relative;overflow:hidden;background-image:linear-gradient(160deg,#ffffff1f,#0000 45%,#ffffff0d);box-shadow:inset 0 1px 0 #ffffff40,0 6px 18px #0008}
+#orb{position:fixed;overflow:visible}#orb::after{display:none}
+.on{background-image:linear-gradient(120deg,var(--acc),#ff7ad9,var(--acc));background-size:220% 100%;animation:glow 4s linear infinite alternate}
+@keyframes sheen{0%,55%{left:-60%}100%{left:130%}}@keyframes glow{to{background-position:100% 0}}
+body:not(.live) .on,body:not(.live) button::after,body:not(.live) .pick::after{animation:none}
+#tabs{flex-wrap:wrap!important}
+#planet,#orb{background:none;box-shadow:none;animation:none}#planet canvas,#orb canvas{width:100%;height:100%;display:block;filter:drop-shadow(0 0 calc(5px + var(--beat,0)*18px) var(--acc))}
+#planet{transform:scale(calc(1.05 + var(--beat,0)*.22))}.min #orb{transform:scale(calc(1 + var(--beat,0)*.2));transition:transform .08s}
+h1{transform-origin:left;transform:scale(calc(1 + var(--beat,0)*.08));text-shadow:0 0 calc(18px + var(--beat,0)*40px) var(--acc)}
+.cover{transform:scale(calc(1 + var(--beat,0)*.14));box-shadow:0 0 calc(var(--beat,0)*22px) var(--acc)}
+#play{box-shadow:0 0 calc(8px + var(--beat,0)*34px) var(--acc)}
+#bar{border-color:color-mix(in srgb,var(--acc) calc(var(--beat,0)*100%),#c5b5ff30);box-shadow:0 0 calc(var(--beat,0)*36px) var(--acc)}
+.item .on{box-shadow:0 0 calc(8px + var(--beat,0)*30px) var(--acc)}
 body.zen>h1,body.zen>#view{visibility:hidden}
 body:not(.live) #planet{animation:none}
 #view{min-height:60vh;touch-action:manipulation}
@@ -73,12 +81,12 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 <script>
 const $=i=>document.getElementById(i),a=$('a');
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
-let S={theme:'blackhole',planet:'saturn',acc:'#9b6bff',speed:1,bright:1,stars:1,rad:26,rate:1,compact:false,live:!calm,shuf:false,rep:'all',sort:'added',resume:true,beat:1,comets:true};
+let S={theme:'blackhole',planet:'saturn',acc:'#9b6bff',speed:1,bright:1,stars:1,rad:26,rate:1,compact:false,live:!calm,shuf:false,rep:'all',sort:'added',resume:true,beat:1,comets:true,pulseUI:true};
 try{Object.assign(S,JSON.parse(localStorage.getItem('crate3')||'{}'))}catch(e){}
 function keep(){try{localStorage.setItem('crate3',JSON.stringify(S))}catch(e){}
  const r=document.documentElement.style;r.setProperty('--acc',S.acc);r.setProperty('--rad',S.rad+'px');document.body.classList.toggle('compact',S.compact);document.body.classList.toggle('live',S.live);
  $('planet').className=$('orb').className=S.planet;a.playbackRate=a.defaultPlaybackRate=S.rate;$('shuf').classList.toggle('on',S.shuf);$('rep').classList.toggle('on',S.rep!=='off');$('rep').textContent=S.rep==='one'?'Repeat 1':'Repeat'}
-let db,lists=[],tab='Library',open=null,q='',base=[],queue=[],qi=0,cur=null,url,nxt=null,tick=0,want=false,sleepAt=0,fails=0,eos=false,A=null,B=null,env=null,beatId=null;
+let db,lists=[],tab='Library',open=null,q='',base=[],queue=[],qi=0,cur=null,url,nxt=null,tick=0,want=false,sleepAt=0,fails=0,sel=new Set(),into=null,eos=false,A=null,B=null,env=null,beatId=null;
 const req=r=>new Promise((y,n)=>{r.onsuccess=()=>y(r.result);r.onerror=()=>n(r.error)});
 const store=(s,m='readonly')=>db.transaction(s,m).objectStore(s);
 const say=t=>$('msg').textContent=t;
@@ -109,12 +117,17 @@ async function put(into,name,fs){
   const buf=await fs[i].arrayBuffer();
   await req(store('songs','readwrite').put({buf,type:types[ext(fs[i].name)]},id));
   l.songs.push({id,name:fs[i].name.replace(/\.\w+$/,'')});await save(l);if(!lists.includes(l))lists.push(l)}}
+const key=t=>t.src||t.id;
+const free=async k=>{if(!all().some(x=>key(x)===k))await req(store('songs','readwrite').delete(k))};
+const unique=()=>[...new Map(all().map(t=>[key(t),t])).values()];
+async function addTo(l,songs){for(const t of songs)if(!l.songs.some(x=>key(x)===key(t)))l.songs.push({id:Date.now()+'-'+Math.random().toString(36).slice(2,7),src:key(t),name:t.name});
+ if(!lists.includes(l))lists.push(l);await save(l);sel.clear();into=null;open=l;tab='Library';render();say('Added to '+l.name)}
 async function load(id){const v=await req(store('songs').get(id));return v&&(v.buf?new Blob([v.buf],{type:v.type}):v)}
 function mix(){queue=base.slice();if(S.shuf){for(let i=queue.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[queue[i],queue[j]]=[queue[j],queue[i]]}
  if(cur){const k=queue.findIndex(t=>t.id===cur.id);if(k>=0)queue.unshift(...queue.splice(k,1))}}
  qi=Math.max(0,queue.findIndex(t=>cur&&t.id===cur.id))}
 function playList(list,t){if(!list.length)return;base=list.slice();cur=t||(S.shuf?list[Math.random()*list.length|0]:list[0]);mix();go(qi)}
-async function prep(){const n=++tick;nxt=null;if(!queue.length)return;const i=(qi+1)%queue.length,b=await load(queue[i].id);if(n===tick&&b)nxt={i,b}}
+async function prep(){const n=++tick;nxt=null;if(!queue.length)return;const i=(qi+1)%queue.length,b=await load(key(queue[i]));if(n===tick&&b)nxt={i,b}}
 function start(i,b,auto=true,at=0){qi=i;cur=queue[i];A=B=env=null;$('ab').textContent='A-B loop';$('ab').classList.remove('on');analyse(b,cur.id);URL.revokeObjectURL(url);url=URL.createObjectURL(b);a.src=url;a.playbackRate=S.rate;say('');
  if(at)a.addEventListener('loadedmetadata',()=>a.currentTime=at,{once:true});
  want=auto;if(auto)a.play().catch(()=>setTimeout(()=>a.play().catch(()=>say('Tap Play to continue.')),400));
@@ -126,7 +139,7 @@ async function analyse(b,id){beatId=id;try{if(b.size>3e7)return;const O=window.O
  for(let i=0;i+n<=d.length;i+=n){let x=0;for(let j=i;j<i+n;j+=3)x+=d[j]*d[j];e.push(Math.sqrt(x/147))}
  let avg=0;const out=e.map(v=>{avg+=(v-avg)*.05;return Math.min(1,Math.max(0,(v-avg*1.1)/(avg+.02)*1.6))});if(beatId===id)env=out}catch(x){}}
 const beat=()=>env&&!a.paused?(env[a.currentTime*50|0]||0):0;
-async function go(i){const b=await load(queue[i].id);b?start(i,b):say('That song is missing. Add it again.')}
+async function go(i){const b=await load(key(queue[i]));b?start(i,b):say('That song is missing. Add it again.')}
 function next(){if(!queue.length)return;const i=(qi+1)%queue.length;nxt&&nxt.i===i?start(i,nxt.b):go(i)}
 function back(){if(!queue.length)return;a.currentTime>3?a.currentTime=0:go((qi-1+queue.length)%queue.length)}
 function song(t,list){const d=el('div',null,'item'),b=el('button',null,cur&&cur.id===t.id?'on':'',()=>playList(list,t));
@@ -135,10 +148,9 @@ function song(t,list){const d=el('div',null,'item'),b=el('button',null,cur&&cur.
   el('button','Play next','',()=>{if(!cur)return playList([t],t);queue.splice(qi+1,0,t);prep();m.remove();say('Plays next.')}),
   el('button',t.fav?'Unlike':'Like','',()=>{t.fav=!t.fav;save(owner(t));render()}),
   el('button','Rename','',()=>{const i=el('input');i.type='text';i.value=t.name;i.setAttribute('aria-label','Song name');i.onchange=()=>{t.name=i.value.trim()||t.name;save(owner(t));i.blur();render()};m.append(i);i.focus()}),
-  el('button','Add to playlist','',()=>m.after(row(...lists.map(l=>el('button',l.name,'',async()=>{const v=await req(store('songs').get(t.id)),id=Date.now()+'-c';
-   await req(store('songs','readwrite').put(v,id));l.songs.push({id,name:t.name});await save(l);render();say('Added to '+l.name)}))))),
+  el('button','Add to playlist','',()=>m.after(row(...lists.map(l=>el('button',l.name,'',()=>addTo(l,[t])))))),
   el('button','Remove song','',async e=>{if(e.target.textContent!=='Tap to confirm'){e.target.textContent='Tap to confirm';return}
-   const l=owner(t);l.songs=l.songs.filter(x=>x.id!==t.id);await save(l);await req(store('songs','readwrite').delete(t.id));base=base.filter(x=>x.id!==t.id);queue=queue.filter(x=>x.id!==t.id);prep();render()}));
+   const l=owner(t);l.songs=l.songs.filter(x=>x.id!==t.id);await save(l);await free(key(t));base=base.filter(x=>x.id!==t.id);queue=queue.filter(x=>x.id!==t.id);prep();render()}));
   d.after(m)});
  more.setAttribute('aria-label','Song options');d.append(b,more);return d}
 const grid=(items)=>{const g=el('div',null,'grid');g.append(...items);return g};
@@ -147,7 +159,7 @@ function slider(label,key,min,max,step){const l=el('label',label,'set'),i=el('in
 function choice(key,opts){return row(...opts.map(([v,n])=>el('button',n,S[key]===v?'on':'',()=>{S[key]=v;keep();render()})))}
 function render(){
  const v=$('view');v.textContent='';
- $('tabs').textContent='';$('tabs').append(...['Library','Search','Liked','Queue','Settings'].map(n=>el('button',n,tab===n?'on':'',()=>{tab=n;open=null;q='';render();scrollTo(0,0)})));
+ $('tabs').textContent='';$('tabs').append(...['Library','Songs','Search','Liked','Queue','Settings'].map(n=>el('button',n,tab===n?'on':'',()=>{tab=n;open=null;q='';render();scrollTo(0,0)})));
  if(tab==='Library'&&!open){
   v.append(el('div',null,'sp'),row(picker('Add folder',true),picker('Add songs',false),el('button','Shuffle all','',()=>{S.shuf=true;keep();cur=null;playList(all())}),el('button','Cosmic mix','',()=>{cur=null;playList(all().sort(()=>Math.random()-.5).slice(0,25))}),
    el('button','New playlist','',async()=>{const l={id:Date.now(),name:'Playlist '+(lists.length+1),songs:[]};lists.push(l);await save(l);open=l;render()})));
@@ -158,10 +170,16 @@ function render(){
   if(recent.length)v.append(el('h3','Recently played'),grid(recent.map(t=>song(t,recent))))}
  else if(tab==='Library'){const l=open,list=sorted(l.songs);
   const name=el('input');name.type='text';name.value=l.name;name.setAttribute('aria-label','Playlist name');name.onchange=()=>{l.name=name.value.trim()||l.name;save(l)};
-  v.append(row(el('button','‹ Back','',()=>{open=null;render()}),el('button','Play','on',()=>{cur=null;playList(list)}),picker('Add more',false,l),el('button',l.pin?'Unpin':'Pin','',()=>{l.pin=l.pin?0:1;save(l);render()}),
+  v.append(row(el('button','‹ Back','',()=>{open=null;render()}),el('button','Play','on',()=>{cur=null;playList(list)}),picker('Add more',false,l),el('button','Add from library','',()=>{into=l;sel.clear();tab='Songs';open=null;render()}),el('button',l.pin?'Unpin':'Pin','',()=>{l.pin=l.pin?0:1;save(l);render()}),
    el('button','Delete playlist','',async e=>{if(e.target.textContent!=='Tap to confirm'){e.target.textContent='Tap to confirm';return}
-    for(const t of l.songs)await req(store('songs','readwrite').delete(t.id));await req(store('lists','readwrite').delete(l.id));lists=lists.filter(x=>x!==l);open=null;render()})),
+    await req(store('lists','readwrite').delete(l.id));lists=lists.filter(x=>x!==l);for(const t of l.songs)await free(key(t));open=null;render()})),
    name,el('p','Sort by'),choice('sort',[['added','Added'],['A–Z','A–Z'],['most played','Most played']]),grid(list.map(t=>song(t,list))))}
+ else if(tab==='Songs'){const m=unique().sort((x,y)=>x.name.localeCompare(y.name,undefined,{numeric:true}));
+  v.append(el('h2','Downloaded songs'),el('p',into?`Tap songs to add to ${into.name}.`:'Tap songs to select them, then make a playlist.'));
+  const bar=el('div',null,'row'),count=()=>{bar.textContent='';if(!sel.size){bar.append(el('button','Play all','on',()=>{cur=null;playList(m)}),el('button','Select all','',()=>{m.forEach(t=>sel.add(key(t)));render()}));return}
+   const pick=m.filter(t=>sel.has(key(t)));bar.append(el('b',sel.size+' selected'),el('button',into?'Add to '+into.name:'New playlist','on',()=>addTo(into||{id:Date.now(),name:'Playlist '+(lists.length+1),songs:[]},pick)),
+   ...(into?[]:lists.map(l=>el('button','+ '+l.name,'',()=>addTo(l,pick)))),el('button','Cancel','',()=>{sel.clear();into=null;render()}))};
+  count();v.append(bar,grid(m.map(t=>{const d=el('div',null,'item'),b=el('button',null,sel.has(key(t))?'on':'',()=>{const k=key(t);sel.has(k)?sel.delete(k):sel.add(k);b.classList.toggle('on',sel.has(k));count()});b.append(el('span',t.name));d.append(b);return d})))}
  else if(tab==='Search'){const i=el('input');i.type='search';i.placeholder='Search all songs';i.value=q;const out=el('div');
   const fill=()=>{const m=all().filter(t=>t.name.toLowerCase().includes(q.toLowerCase()));out.textContent='';out.append(grid(m.map(t=>song(t,m))))};
   i.oninput=()=>{q=i.value;fill()};v.append(i,out);fill()}
@@ -169,10 +187,10 @@ function render(){
  else if(tab==='Queue'){const up=queue.slice(qi+1,qi+31);v.append(el('h2','Up next'));if(!up.length)v.append(el('p','Play a playlist to fill the queue.'));
   v.append(grid(up.map((t,n)=>{const d=el('div',null,'item');d.append(el('button',t.name,'',()=>go(qi+1+n)),el('button','✕','',()=>{queue.splice(qi+1+n,1);prep();render()}));return d})));
   const top=all().filter(t=>t.plays).sort((x,y)=>y.plays-x.plays).slice(0,5);v.append(el('h2','Your stats'),el('p',`${all().reduce((n,t)=>n+(t.plays||0),0)} total plays`),...top.map((t,i)=>el('p',`${i+1}. ${t.name} (${t.plays})`)))}
- else{v.append(el('h2','Space theme'),choice('theme',[['blackhole','Black hole'],['nebula','Nebula'],['galaxy','Galaxy'],['aurora','Aurora planet'],['warp','Warp speed']]),
-  el('h3','Record planet'),choice('planet',[['saturn','Saturn'],['earth','Earth'],['mars','Mars'],['moon','Moon'],['sun','Sun']]),
+ else{v.append(el('h2','Space theme'),choice('theme',[['blackhole','Black hole'],['nebula','Nebula'],['galaxy','Galaxy'],['aurora','Aurora planet'],['warp','Warp speed'],['silver','Silver maelstrom'],['wormhole','Wormhole'],['pulsar','Pulsar'],['sun','Solar storm'],['particles','Particle vortex'],['anime','Anime VHS hole']]),
+  el('h3','Record planet'),choice('planet',[['saturn','Saturn'],['earth','Earth'],['mars','Mars'],['moon','Moon'],['sun','Sun'],['jupiter','Jupiter'],['neptune','Neptune']]),
   el('h3','Color'),row(...['#9b6bff','#22d3ee','#ff4d8d','#ff9d2e','#3dff9e','#4d7cff'].map(c=>{const b=el('button',' ','',()=>{S.acc=c;keep()});b.style.background=c;b.setAttribute('aria-label','Color '+c);return b})),
-  slider('Animation speed','speed',.2,3,.1),slider('Glow','bright',.4,1.6,.1),slider('Stars','stars',0,2,.1),slider('Beat pulse','beat',0,2,.1),choice('comets',[[true,'Comets on beat'],[false,'No comets']]),slider('Roundness','rad',6,32,1),
+  slider('Animation speed','speed',.2,3,.1),slider('Glow','bright',.4,1.6,.1),slider('Stars','stars',0,2,.1),slider('Beat pulse','beat',0,2,.1),choice('pulseUI',[[true,'Pulse everything'],[false,'Pulse background only']]),choice('comets',[[true,'Comets on beat'],[false,'No comets']]),slider('Roundness','rad',6,32,1),
   choice('live',[[true,'Animation on'],[false,'Animation off']]),choice('compact',[[false,'Roomy'],[true,'Compact']]),
   el('h3','Playback speed'),choice('rate',[[.75,'0.75×'],[1,'1×'],[1.25,'1.25×'],[1.5,'1.5×']]),
   el('h3','Sleep timer'),row(...[0,15,30,60].map(m=>el('button',m?m+' min':'Off','',()=>{sleepAt=m?Date.now()+m*6e4:0;say(m?`Music pauses in ${m} minutes.`:'Sleep timer off.')}))),
@@ -211,7 +229,7 @@ const o=indexedDB.open('crate',1);
 o.onupgradeneeded=()=>{o.result.createObjectStore('lists',{keyPath:'id'});o.result.createObjectStore('songs')};
 req(o).then(async d=>{db=d;lists=await req(store('lists').getAll());render();
  if(S.resume){let p;try{p=JSON.parse(localStorage.getItem('crateLast'))}catch(e){}
-  const t=p&&all().find(x=>x.id===p.id);if(t){cur=t;base=owner(t).songs.slice();mix();const b=await load(t.id);if(b)start(qi,b,false,p.at)}}
+  const t=p&&all().find(x=>x.id===p.id);if(t){cur=t;base=owner(t).songs.slice();mix();const b=await load(key(t));if(b)start(qi,b,false,p.at)}}
 }).catch(()=>say('Storage is blocked. Turn off private browsing and reload.'));
 </script>
 <script>
@@ -221,7 +239,7 @@ float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
 float fb(vec2 p){float s=0.,w=.55;for(int i=0;i<4;i++){s+=w*n(p);p=mat2(1.6,1.2,-1.2,1.6)*p;w*=.5;}return s;}
 float st(vec2 p){vec2 i=floor(p);return step(1.-.03*sd,h(i))*smoothstep(.34+.16*bt,0.,length(fract(p)-.5))*(.6+.4*sin(t*3.+h(i)*40.))*(.8+2.6*bt);}
-void main(){vec2 u=(gl_FragCoord.xy-vec2(r.x*.5,r.y*.66))/min(r.x,r.y*.75)*2.6;float d=length(u),an=atan(u.y,u.x);vec3 col=vec3(0),hot=vec3(1.,.74,.45);
+void main(){vec2 u=(gl_FragCoord.xy-vec2(r.x*.5,r.y*.66))/min(r.x,r.y*.75)*2.6*(1.-bt*.07);float d=length(u),an=atan(u.y,u.x);vec3 col=vec3(0),hot=vec3(1.,.74,.45);
 if(md==4){for(int i=0;i<3;i++){float fi=float(i);vec2 p=vec2(an*(30.+fi*14.),.7/(d+.05)*(3.+fi)+t*(3.+fi*2.));vec2 c=floor(p);col+=step(.93,h(c+fi))*smoothstep(.5,0.,abs(fract(p.x)-.5))*fract(p.y)*smoothstep(0.,1.2,d)*mix(a,vec3(1),h(c));}col+=a*.25*exp(-d*3.);}
 else{vec2 w=u*(1.+(md==0?.16/(d*d+.05):0.));col=vec3(st(w*13.+t*.02))+st(w*27.-t*.04)*.6*mix(a,vec3(1),.5);
 col+=a*.16*pow(fb(u*1.3+vec2(t*.04,0)),2.)*smoothstep(3.,.3,d);
@@ -236,12 +254,29 @@ col*=smoothstep(.33,.35,d);col+=vec3(1,.92,.82)*exp(-abs(d-.355)*80.)+a*exp(-abs
 if(u.y<0.)col=col*(1.-min(disk,1.)*.85)+dc;else col+=dc*smoothstep(.33,.36,d);}
 else if(md==1){vec2 p=u*1.2;vec2 wp=vec2(fb(p+t*.05),fb(p+5.-t*.04));float f=fb(p+wp*2.5);col+=a*pow(f,2.)*1.8+hot*pow(fb(p*1.7-wp*2.),3.)*1.3+vec3(.1,.5,.9)*pow(fb(p+wp.yx*3.),4.)*2.;}
 else if(md==2){vec2 q=vec2(u.x,u.y*1.7);float e=length(q),g=atan(q.y,q.x)-t*.15+log(e+.05)*2.8;float arm=pow(.5+.5*cos(g*2.),3.);col+=mix(vec3(.3,.5,1),a,.5)*arm*exp(-e*1.4)*(.3+fb(q*7.))*2.+hot*exp(-e*6.)*1.6+st(mat2(cos(t*.1),sin(t*.1),-sin(t*.1),cos(t*.1))*q*40.)*arm*exp(-e)*2.;}
+else if(md==5){vec2 q=mat2(.8,-.6,.6,.8)*u;q.y*=1.35;float e=length(q),g=atan(q.y,q.x);float sw=g+2.6/(e+.25)+t*.7;vec2 cs=vec2(cos(sw),sin(sw));
+float f=fb(cs*2.4+e*3.-t*.15);float thin=pow(1.-abs(n(cs*7.+e*9.)*2.-1.),6.);float band=smoothstep(.36,.5,e)*smoothstep(2.1,.5,e);
+col+=vec3(band*(pow(f,2.)*1.6+thin*f*1.5)+exp(-abs(e-.4)*55.)+.25*exp(-abs(e-.5)*7.));col*=smoothstep(.34,.39,e);}
+else if(md==6){float z=.45/(d+.04);float g=an+z*.5+t*.2;float f=fb(vec2(cos(g),sin(g))*3.+z*1.5-t*1.2);float ring=pow(.5+.5*sin(z*9.-t*5.),8.);
+col+=(a*pow(f,2.)*2.2+mix(a,vec3(.4,.9,1),.6)*ring*f)*smoothstep(.05,.7,d)+vec3(.9,.95,1)*exp(-d*7.)*1.5;}
+else if(md==7){float sp=an-t*2.5;float beam=pow(abs(cos(sp)),60./(1.+d))*exp(-d*.8);float wave=pow(.5+.5*sin(d*16.-t*6.),10.)*exp(-d*1.3);
+col+=mix(a,vec3(.8,.9,1),.5)*(beam*1.3+wave*.6)+vec3(1)*exp(-d*11.)*2.+a*exp(-d*3.)*.6;}
+else if(md==8){vec3 fire=mix(vec3(1.,.35,.05),a,.2);float rn=.62;float fl=fb(vec2(cos(an),sin(an))*4.+d*3.-t*.9);
+if(d<rn){float z=sqrt(rn*rn-d*d);vec2 sq=u/(z+.45);float c=fb(sq*5.+vec2(fb(sq*4.+t*.2),t*.1));col=fire*(.45+c*1.2)+vec3(1.,.85,.4)*pow(c,3.)*1.6;}
+else col+=fire*(exp(-(d-rn)*6.)*(fl*2.)+pow(fl,4.)*exp(-(d-rn)*2.)*1.8);}
+else if(md==9){vec2 q=vec2(u.x,u.y*2.1);float e=length(q),g=atan(q.y,q.x);for(int i=0;i<3;i++){float fi=float(i);vec2 p=vec2((g+t*(.5+fi*.2)/(e+.3))*(22.+fi*13.),e*(24.+fi*11.));vec2 c=floor(p);
+col+=step(.72-bt*.2,h(c+fi*7.))*smoothstep(.45,.05,length(fract(p)-.5))*smoothstep(.38,.6,e)*smoothstep(2.,.7,e)*mix(a,hot,h(c))*(1.2+bt);}
+col*=smoothstep(.32,.36,d);col+=mix(a,vec3(1),.5)*exp(-abs(d-.36)*45.)*(1.+bt);}
+else if(md==10){float li=floor(gl_FragCoord.y/3.);vec2 v=u+vec2(step(.985,h(vec2(li,floor(t*8.))))*.08,0.);vec2 q=vec2(v.x+v.y*.3,v.y*3.);float e=length(q),g=atan(q.y,q.x)-t*1.5;
+float band=floor(fb(vec2(cos(g),sin(g))*2.+e*6.)*5.)/4.;float disk=step(.45,e)*step(e,1.6)*band;vec3 ink=mix(a,vec3(1.,.85,.5),step(.75,band));
+float dv=length(v);col+=a*step(.36,dv)*step(dv,.5)*.8+vec3(1)*step(abs(dv-.36),.012);col*=step(.35,dv);if(v.y<0.||dv>.36)col=mix(col,ink*(1.+bt*.5),min(disk,1.));
+col*=.85+.15*mod(li,2.);}
 else{float x=u.x*2.;for(int i=0;i<3;i++){float fi=float(i);float y=.25+fi*.22+.25*fb(vec2(x*.6+t*.12+fi*7.,t*.05));col+=mix(vec3(.1,1.,.6),a,fi*.5)*exp(-max(u.y-y,0.)*3.)*smoothstep(y-.08,y,u.y)*(.4+.8*n(vec2(x*9.+fi,t*.6)))*.6;}
 vec2 pc=u-vec2(0,-1.5);float pd=length(pc);if(pd<1.35){float z=sqrt(1.82-pd*pd);col=mix(vec3(.02,.1,.25),a*.6,fb(vec2(atan(pc.x,z)*3.+t*.12,pc.y*4.)))*(.35+max(pc.y,0.)*.6);}col+=a*exp(-abs(pd-1.35)*22.)*1.2;}}
 vec2 cp=u-vec2(mod(t*2.3,9.)-4.5,1.6-mod(t*.7,3.));vec2 dir=normalize(vec2(1.,-.3));float along=dot(cp,dir);float side=abs(cp.x*dir.y-cp.y*dir.x);
 col+=mix(a,vec3(1),.6)*exp(-side*70.)*smoothstep(-.9,0.,along)*step(along,0.)*cm*(.3+bt);
 col+=a*bt*.12*exp(-d*.9);col+=a*exp(-abs(d-k*4.)*14.)*max(0.,1.-k)*.8;
-gl_FragColor=vec4(col*br,1.);}`;
+gl_FragColor=vec4(col*br*(1.+bt*.3),1.);}`;
 let U,p;function init(){p=g.createProgram();for(const[y,s]of[[35633,'attribute vec2 v;void main(){gl_Position=vec4(v,0,1);}'],[35632,F]]){const o=g.createShader(y);g.shaderSource(o,s);g.compileShader(o);if(!g.getShaderParameter(o,35713))console.error(g.getShaderInfoLog(o));g.attachShader(p,o)}
 g.linkProgram(p);g.useProgram(p);g.bindBuffer(34962,g.createBuffer());g.bufferData(34962,new Float32Array([-1,-1,3,-1,-1,3]),35044);g.enableVertexAttribArray(0);g.vertexAttribPointer(0,2,5126,false,0,0);U={};for(const n of['r','m','t','br','sd','k','a','md','bt','cm'])U[n]=g.getUniformLocation(p,n)}
 init();c.addEventListener('webglcontextlost',e=>e.preventDefault());c.addEventListener('webglcontextrestored',init);
@@ -250,8 +285,37 @@ addEventListener('pointerdown',()=>shock=performance.now());addEventListener('po
 function frame(ms){requestAnimationFrame(frame);if(document.hidden||ms-last<30)return;const dt=Math.min(ms-last,60)/1000;last=ms;
  if(S.live)T+=dt*S.speed*(a.paused?.7:1.3);
  const w=innerWidth*.85|0,h=innerHeight*.85|0;if(c.width!==w||c.height!==h){c.width=w;c.height=h;g.viewport(0,0,w,h);key=''}
- const now=[S.theme,S.acc,S.bright,S.stars].join();const bv=beat()*S.beat;if(!S.live&&!bv&&now===key)return;key=bv?'':now;pulse=Math.max(bv,pulse*.82);g.uniform1f(U.bt,pulse);g.uniform1f(U.cm,S.comets?1:0);
+ const now=[S.theme,S.acc,S.bright,S.stars].join();const bv=beat()*S.beat;if(!S.live&&!bv&&pulse<.02&&now===key)return;key=bv?'':now;pulse=Math.max(bv,pulse*.82);document.documentElement.style.setProperty('--beat',S.pulseUI?Math.min(1,pulse).toFixed(2):0);g.uniform1f(U.bt,pulse);g.uniform1f(U.cm,S.comets?1:0);
  const x=parseInt(S.acc.slice(1),16);g.uniform2f(U.r,w,h);g.uniform2f(U.m,m[0],m[1]);g.uniform1f(U.t,T);g.uniform1f(U.br,S.bright);g.uniform1f(U.sd,S.stars);g.uniform1f(U.k,(ms-shock)/900);g.uniform3f(U.a,(x>>16)/255,(x>>8&255)/255,(x&255)/255);
- g.uniform1i(U.md,['blackhole','nebula','galaxy','aurora','warp'].indexOf(S.theme));g.drawArrays(4,0,3)}
+ g.uniform1i(U.md,['blackhole','nebula','galaxy','aurora','warp','silver','wormhole','pulsar','sun','particles','anime'].indexOf(S.theme));g.drawArrays(4,0,3)}
 requestAnimationFrame(frame)})();
+</script><script>
+(()=>{const W=256,H=128,N=112,tex={};
+const h=(x,y,z)=>{const s=Math.sin(x*127.1+y*311.7+z*74.7)*43758.5453;return s-Math.floor(s)};
+const nz=(x,y,z)=>{const i=Math.floor(x),j=Math.floor(y),k=Math.floor(z),f=v=>v*v*(3-2*v),u=f(x-i),v=f(y-j),w=f(z-k),L=(a,b,t)=>a+(b-a)*t;
+ const q=c=>L(L(h(i,j,k+c),h(i+1,j,k+c),u),L(h(i,j+1,k+c),h(i+1,j+1,k+c),u),v);return L(q(0),q(1),w)};
+const fb=(x,y,z)=>{let s=0,a=.5;for(let o=0;o<5;o++){s+=a*nz(x,y,z);x*=2.1;y*=2.1;z*=2.1;a*=.5}return s};
+const mixc=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*Math.max(0,Math.min(1,t)));
+function make(k){const d=new Float32Array(W*H*3),cr=[...Array(46)].map((_,i)=>{const y=h(i,1,2)*2-1,l=h(i,3,4)*6.283,q=Math.sqrt(1-y*y);return[q*Math.cos(l),y,q*Math.sin(l),.04+h(i,5,6)**3*.3]});
+ for(let j=0;j<H;j++)for(let i=0;i<W;i++){const la=(j/H-.5)*Math.PI,lo=i/W*6.283,x=Math.cos(la)*Math.cos(lo),y=Math.sin(la),z=Math.cos(la)*Math.sin(lo),f=fb(x*2.5+9,y*2.5+9,z*2.5+9),g=fb(x*7,y*7,z*7);let c;
+ if(k==='earth'){c=f>.5?mixc([45,110,50],[165,140,90],(f-.5)*7+g-.5):mixc([8,35,100],[25,100,165],(f-.3)*5);if(Math.abs(y)>.86+(g-.5)*.3)c=[235,242,250];c=mixc(c,[255,255,255],(fb(x*4+f,y*9,z*4)-.52)*5)}
+ else if(k==='mars'){c=mixc([105,45,28],[215,125,70],(f-.3)*3+g-.5);if(Math.abs(y)>.92)c=[230,220,210]}
+ else if(k==='sun'){c=mixc([220,70,5],[255,225,90],(g-.3)*3);c=mixc(c,[255,255,210],(f-.55)*5)}
+ else if(k==='moon'){const v=95+f*110+(g-.5)*60;c=[v,v,v*.97];for(const[a,b,e,r]of cr){const t=Math.hypot(x-a,y-b,z-e)/r;if(t<1.2){const m=t<.85?-28+t*12:30*(1.2-t)/.35;c=c.map(v=>v+m)}}}
+ else{const b=y*(k==='neptune'?5:13)+(g-.5)*1.6+(f-.5)*2,s=.5+.5*Math.sin(b),s2=.5+.5*Math.sin(b*2.7+1);
+  c=k==='jupiter'?mixc(mixc([150,95,65],[232,218,190],s),[190,140,100],s2*.6):k==='neptune'?mixc([35,70,190],[100,165,235],s*.6+(g-.5)):mixc(mixc([170,140,95],[232,210,160],s),[205,180,130],s2*.5);
+  if(k==='jupiter'){const t=Math.hypot((x-.9)*1.2,(y+.35)*2.4,z-.3);if(t<.45)c=mixc([180,75,50],c,(t-.25)*5)}}
+ d.set(c,(j*W+i)*3)}return d}
+const cv=['planet','orb'].map(i=>{const c=document.createElement('canvas');c.width=c.height=N;$(i).append(c);return c.getContext('2d')});
+let rot=0,last=0,was='';
+function draw(ms){requestAnimationFrame(draw);if(ms-last<50||document.hidden)return;last=ms;const spin=!a.paused&&S.live;if(!spin&&was===S.planet)return;was=S.planet;if(spin)rot+=2;
+ const k=S.planet,T=tex[k]||(tex[k]=make(k)),im=cv[0].createImageData(N,N),p=im.data,sat=k==='saturn',R=sat?N*.3:N*.47,sun=k==='sun';
+ for(let py=0;py<N;py++)for(let px=0;px<N;px++){const dx=px-N/2+.5,dy=py-N/2+.5,o=(py*N+px)*4,nx=dx/R,ny=dy/R,q=nx*nx+ny*ny;
+  if(q<1){const nzz=Math.sqrt(1-q),i=(((Math.atan2(nx,nzz)/6.283*W+rot)%W)+W)%W|0,j=Math.min(H-1,(Math.asin(ny)/Math.PI+.5)*H|0),t=(j*W+i)*3;
+   const l=sun?.65+.45*nzz:Math.max(.04,Math.min(1.15,-nx*.55-ny*.4+nzz*.72+.08)),rim=k==='earth'||k==='neptune'?(1-nzz)**3*l*200:0;
+   p[o]=T[t]*l+rim*.4;p[o+1]=T[t+1]*l+rim*.65;p[o+2]=T[t+2]*l+rim;p[o+3]=Math.min(1,(1-q)*R/2)*255}
+  if(sat){const c=Math.cos(.32),sn=Math.sin(.32),X=(dx*c-dy*sn)/R,Y=(dx*sn+dy*c)/R,e=Math.hypot(X,Y/.3);
+   if(e>1.25&&e<1.66&&!(e>1.49&&e<1.53)&&(Y>0||q>=1)){const v=.65+.35*Math.sin(e*55)*Math.sin(e*23),al=.92;p[o]=225*v;p[o+1]=200*v;p[o+2]=160*v;p[o+3]=Math.max(p[o+3],al*255)}}}
+ for(const c of cv)c.putImageData(im,0,0)}
+requestAnimationFrame(draw)})();
 </script><script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');</script></body></html>
