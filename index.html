@@ -821,9 +821,9 @@ const DEFAULT_S = {
   btnStyle: 'glass',
   blur: 18,
   rad: 14,
-  ringDensity: 'normal',
-  showCrosshairs: true,
-  showNodes: true,
+  ringDensity: 'minimal',
+  showCrosshairs: false,
+  showNodes: false,
   vizStyle: 'bars',
   quality: 'balanced',
   theme: 'blackhole',
@@ -840,7 +840,7 @@ const DEFAULT_S = {
   sort: 'added',
   resume: true,
   beat: 1,
-  comets: true,
+  comets: false,
   mono: false,
   pulseUI: true,
   vol: 1,
@@ -1527,7 +1527,62 @@ if ('serviceWorker' in navigator) {
 (() => {
   const c = $('bg'), g = c.getContext('webgl', { alpha: false, antialias: false, powerPreference: 'low-power' });
   if (!g) {
-    c.style.background = 'radial-gradient(circle at 50% 35%,#000 10%,#f59e0b 12%,#38bdf8 26%,#03050a 65%)';
+    // Preview-safe 2D fallback: keep the animated black-hole scene visible
+    // in embedded HTML viewers that do not expose WebGL.
+    const ctx = c.getContext('2d');
+    if (!ctx) {
+      c.style.background = 'radial-gradient(ellipse at 50% 48%,#000 0 12%,#ffb15b 13%,#a94d27 20%,#07101e 48%,#02040a 76%)';
+      return;
+    }
+    const stars = Array.from({length: 190}, (_,i) => ({
+      x: ((i*127.1)%997)/997, y: ((i*311.7)%991)/991,
+      r: .35+((i*17)%11)/10, phase: i*1.73
+    }));
+    let fallbackStart = performance.now();
+    function drawFallback(now) {
+      requestAnimationFrame(drawFallback);
+      if (document.hidden) return;
+      const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
+      const dpr = Math.min(devicePixelRatio || 1, 1.5);
+      const cw = Math.max(1, (w*dpr)|0), ch = Math.max(1, (h*dpr)|0);
+      if (c.width !== cw || c.height !== ch) { c.width=cw; c.height=ch; }
+      ctx.setTransform(dpr,0,0,dpr,0,0);
+      ctx.fillStyle='#02040a'; ctx.fillRect(0,0,w,h);
+      const cx=w*.5, cy=h*.48, t=(now-fallbackStart)/1000;
+      for (const s of stars) {
+        const tw=.45+.55*(.5+.5*Math.sin(t*1.2+s.phase));
+        ctx.globalAlpha=tw; ctx.fillStyle='#dceaff';
+        ctx.beginPath(); ctx.arc(s.x*w,s.y*h,s.r,0,Math.PI*2); ctx.fill();
+      }
+      ctx.globalAlpha=1;
+      ctx.save(); ctx.translate(cx,cy); ctx.rotate(-.12);
+      // Broad, softly glowing accretion disk.
+      for(let i=0;i<9;i++){
+        const rx=Math.min(w,h)*(.17+i*.018), ry=rx*.28;
+        ctx.beginPath(); ctx.ellipse(0,0,rx,ry,0,0,Math.PI*2);
+        ctx.strokeStyle=`rgba(255,${145-i*9},${75-i*6},${.025+i*.009})`;
+        ctx.lineWidth=8+i*2; ctx.shadowBlur=18+i*3; ctx.shadowColor='#ff7b32'; ctx.stroke();
+      }
+      // Bright uneven plasma arc, with a dark central shadow in front.
+      for(let i=0;i<150;i++){
+        const a=i/150*Math.PI*2+t*.16;
+        const wobble=1+.035*Math.sin(a*7+t*1.7)+.018*Math.sin(a*17-t*2.1);
+        const rx=Math.min(w,h)*.235*wobble, ry=rx*.29;
+        const x=Math.cos(a)*rx, y=Math.sin(a)*ry;
+        const hot=.45+.55*Math.max(0,Math.cos(a-.55));
+        ctx.fillStyle=`rgba(255,${Math.floor(90+125*hot)},${Math.floor(35+90*hot)},${.35+.55*hot})`;
+        ctx.shadowBlur=10+16*hot; ctx.shadowColor='#ff8a3d';
+        ctx.beginPath(); ctx.arc(x,y,1.1+2.1*hot,0,Math.PI*2); ctx.fill();
+      }
+      ctx.shadowBlur=0;
+      const radius=Math.min(w,h)*.105;
+      const glow=ctx.createRadialGradient(0,0,radius*.8,0,0,radius*1.55);
+      glow.addColorStop(0,'#000'); glow.addColorStop(.72,'#000'); glow.addColorStop(.86,'rgba(0,0,0,.96)'); glow.addColorStop(1,'rgba(0,0,0,0)');
+      ctx.fillStyle=glow; ctx.beginPath(); ctx.arc(0,0,radius*1.55,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle='#000'; ctx.beginPath(); ctx.arc(0,0,radius,0,Math.PI*2); ctx.fill();
+      ctx.restore();
+    }
+    requestAnimationFrame(drawFallback);
     return;
   }
   const F = `precision highp float;uniform vec2 r,m;uniform float t,br,sd,k,bt,cm,mn;uniform vec3 a;uniform int md;
@@ -1536,31 +1591,93 @@ float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h
 float fb(vec2 p){float s=0.,w=.55;for(int i=0;i<4;i++){s+=w*n(p);p=mat2(1.6,1.2,-1.2,1.6)*p;w*=.5;}return s;}
 float rg(vec2 p){float s=0.,w=.65;for(int i=0;i<3;i++){float v=1.-abs(2.*n(p)-1.);s+=w*v*v*v*v;p=mat2(1.6,1.2,-1.2,1.6)*p+1.7;w*=.6;}return s;}
 vec2 cs(float g){return vec2(cos(g),sin(g));}
-float st(vec2 p){vec2 i=floor(p),f=fract(p)-.5;float o=step(1.-.035*sd,h(i));float tw=.6+.4*sin(t*3.+h(i+3.)*40.);
-float c=smoothstep(.3+.18*bt,0.,length(f));float x=step(.93,h(i+9.))*(exp(-abs(f.x)*30.-abs(f.y)*5.)+exp(-abs(f.y)*30.-abs(f.x)*5.));return o*(c+x)*tw*(.9+2.6*bt);}
+float st(vec2 p){
+  float total=0.;
+  for(int layer=0;layer<3;layer++){
+    float scale=layer==0?1.:layer==1?2.17:4.63;
+    vec2 q=p*scale;
+    vec2 cell=floor(q), f=fract(q);
+    vec2 id=cell+vec2(float(layer)*19.7,float(layer)*7.3);
+    vec2 jitter=vec2(h(id+2.1),h(id+8.4));
+    vec2 pos=.12+.76*jitter;
+    vec2 delta=f-pos;
+    float size=mix(.012,.045,h(id+13.));
+    float star=exp(-dot(delta,delta)/(size*size));
+    float gate=step(.91-layer*.035,h(id+31.));
+    float twinkle=.72+.28*sin(t*(.45+h(id+41.)*1.8)+h(id+51.)*6.283);
+    float diffraction=exp(-abs(delta.x)*95.)*exp(-abs(delta.y)*9.)+
+                      exp(-abs(delta.y)*95.)*exp(-abs(delta.x)*9.);
+    total+=gate*twinkle*(star+diffraction*.08)*(layer==0?1.:layer==1?.48:.2);
+  }
+  return total*(.45+1.8*bt)*sd;
+}
 void main(){vec2 u=(gl_FragCoord.xy-vec2(r.x*.5,r.y*.66))/min(r.x,r.y*.75)*2.6*(1.-bt*.07);float d=length(u),an=atan(u.y,u.x);
 vec3 col=vec3(0),hot=vec3(1.,.72,.42),wh=vec3(1.,.96,.92);
 vec2 w=u*(1.+((md==0||md==5||md==9)?.18/(d*d+.05):0.));
 if(md!=4&&md!=6){col=vec3(st(w*11.+t*.03))+st(w*23.-t*.05)*.6*mix(a,wh,.5)+a*.14*pow(fb(u*1.3+t*.04),3.)*smoothstep(3.2,.3,d);}
-if(md==0){vec2 v=mat2(.975,.22,-.22,.975)*(u+m*.07);float dv=length(v),av=atan(v.y,v.x);
-vec2 q=vec2(v.x,v.y*(5.6+m.y));float e=length(q),g=atan(q.y,q.x)+2.8/(e+.25)-t*.9;
-float warp=fb(cs(g)*2.+e*3.-t*.3);
-float thread=rg(cs(g)*1.6+vec2(e*11.+warp*2.,e*7.));float lane=pow(n(vec2(e*30.+warp*4.,cos(g)*1.5)),2.);
-float disk=smoothstep(.38,.55,e)*smoothstep(2.3,.45,e)*(.1+thread*1.7+lane*1.2)*(1.35-.6*clamp(v.x,-1.,1.));
-float wisp=pow(rg(vec2(v.x*1.6-t*.9,v.y*6.+fb(v*3.+t*.3)*2.5)),2.)*smoothstep(.55,.1,abs(v.y+.05*v.x))*smoothstep(2.6,.6,abs(v.x))*smoothstep(.3,.9,abs(v.x));
-float spark=step(.982,h(floor(vec2(g*16.,e*30.))))*smoothstep(.45,.7,e)*smoothstep(2.4,1.,e);
-vec3 dc=mix(a,hot,smoothstep(1.5,.55,e))*(disk*1.5+wisp*1.6)+wh*(pow(disk,3.)*.35+wisp*wisp)+spark*hot*2.;
-float top=v.y>0.?1.:.5;float rim=smoothstep(.34,.38,dv)*smoothstep(1.08,.42,dv);
-float hw=rg(cs(av*1.+t*.5)*1.4+vec2(dv*20.-fb(cs(av)*3.+t*.2)*3.,dv*9.));
-col+=mix(a,hot,smoothstep(.8,.36,dv))*rim*(.45+hw*2.8)*(top+.15)+wh*pow(rim*hw,3.)*top;
-col+=a*.45*exp(-abs(dv-.45)*3.5);col*=smoothstep(.325,.355,dv);
-col+=wh*exp(-abs(dv-.355)*85.)*1.5+a*exp(-abs(dv-.4)*110.);
-// Narrow photon ring and faint secondary lensed image rings.
-col+=wh*exp(-abs(dv-.338)*190.)*.75;
-col+=mix(a,wh,.65)*exp(-abs(dv-.372)*72.)*.38;
-col+=a*exp(-abs(dv-.425)*34.)*.22;
-if(v.y<0.)col=col*(1.-min(disk,1.)*.8)+dc;else col+=dc*smoothstep(.33,.37,dv);
-col+=mix(a,wh,.4)*exp(-abs(v.y)*34.)*exp(-abs(v.x)*1.1)*smoothstep(.3,.6,dv)*(.5+bt);}
+if(md==0){
+  // A tilted Kerr-like black-hole view: warped background, dark shadow,
+  // lensed far-side disk, relativistically bright approaching flow.
+  vec2 v=u+m*.045;
+  float radius=length(v);
+  float angle=atan(v.y,v.x);
+  float bend=.19/(radius*radius+.075);
+  vec2 lens=v*(1.+bend);
+  float ld=length(lens);
+  float la=atan(lens.y,lens.x);
+
+  // Background starlight is displaced around the shadow by the lens field.
+  float background=st(lens*10.5+vec2(t*.001,-t*.002));
+  col+=vec3(background)*smoothstep(.24,.52,radius)*.72;
+
+  // Thin, turbulent accretion disk with a slight inclination.
+  vec2 diskPos=vec2(v.x, v.y*4.65 + .035*v.x);
+  float de=length(diskPos);
+  float da=atan(diskPos.y,diskPos.x);
+  float spiral=da+2.9/(de+.22)-t*(.48+1.25/(de+.3));
+  float shear=fb(cs(spiral)*2.0+vec2(de*5.5-t*.12,de*2.8));
+  float turbulence=rg(cs(spiral)*2.3+vec2(de*15.+shear*2.8,de*8.-t*.08));
+  float filaments=rg(vec2(spiral*2.2+shear*2.,de*31.-t*(1.3+1.0/(de+.2))));
+  float gaps=fb(vec2(spiral*1.3+de*4.,de*18.-t*.18));
+  float inner=smoothstep(.43,.56,de);
+  float outer=1.-smoothstep(1.42,2.12,de);
+  float diskMask=inner*outer;
+  float clumps=pow(max(0.,turbulence*.72+filaments*.5+shear*.18),1.65);
+  float lanes=smoothstep(.18,.82,gaps);
+  float doppler=.62+.62*smoothstep(-.85,.82,-v.x);
+  float hotZone=exp(-pow((de-.68)*2.6,2.));
+  vec3 plasma=mix(vec3(.34,.055,.018),vec3(1.,.47,.16),smoothstep(.18,.83,clumps));
+  plasma=mix(plasma,vec3(1.,.88,.63),pow(clamp(clumps*hotZone,0.,1.),3.)*.82);
+  float flow=diskMask*(.10+clumps*1.35+lanes*.42)*(1.-gaps*.18)*doppler;
+  col+=plasma*flow;
+  col+=vec3(1.,.68,.35)*pow(clamp(flow,0.,1.),3.)*.72;
+  col+=vec3(1.,.94,.82)*pow(clamp(flow*hotZone,0.,1.),5.)*.75;
+
+  // Far-side material is gravitationally lensed over the top of the shadow.
+  float farArc=exp(-pow((radius-.48)/.055,2.));
+  float arcTexture=.35+.65*rg(cs(angle*1.1+t*.22)*2.4+vec2(radius*18.,t*.07));
+  float upper= smoothstep(-.02,.22,v.y);
+  col+=mix(vec3(.72,.22,.065),vec3(1.,.79,.48),upper)*farArc*arcTexture*.42;
+
+  // Photon ring: narrow bright ring plus progressively fainter sub-rings.
+  float photon=exp(-pow((radius-.365)/.009,2.));
+  float photon2=exp(-pow((radius-.397)/.018,2.));
+  float photon3=exp(-pow((radius-.438)/.031,2.));
+  col+=vec3(1.,.88,.68)*photon*1.55;
+  col+=vec3(1.,.43,.18)*photon2*.44;
+  col+=vec3(.56,.25,.15)*photon3*.18;
+
+  // Event-horizon shadow remains completely black with a crisp silhouette.
+  float shadow=smoothstep(.345,.365,radius);
+  col*=shadow;
+  col+=vec3(1.,.62,.32)*exp(-pow((radius-.365)/.004,2.))*.62;
+
+  // A restrained, relativistic hot-side bloom and music-driven plasma flare.
+  float flare=flow*(.12+.5*bt);
+  col+=vec3(1.,.34,.10)*flare;
+  col+=vec3(.95,.52,.26)*exp(-abs(v.y+.025*v.x)*38.)*
+       smoothstep(.4,.62,radius)*smoothstep(1.6,.55,radius)*(.12+.24*bt);
+}
 else if(md==1){vec2 p=u*1.15;vec2 q=vec2(fb(p+t*.07),fb(p+5.2-t*.06));vec2 s=vec2(fb(p+q*3.+t*.03),fb(p+q*3.+8.));float f=fb(p+s*3.);float fl=rg(p*1.6+s*3.5);
 col+=a*pow(f,2.)*2.2+hot*pow(s.x,4.)*2.6+vec3(.05,.6,1.)*pow(q.y,4.)*2.4+wh*pow(fl,3.)*f*2.;col*=.04+.8*pow(smoothstep(.3,.75,fb(p*1.3-s*1.5)),2.);col+=vec3(st(u*7.))*1.5+wh*exp(-length(u-s+.5)*7.)*.7;}
 else if(md==2){vec2 q=vec2(u.x,u.y*1.75);float e=length(q),g=atan(q.y,q.x),sw=g+log(e+.05)*3.-t*.22;float arm=pow(.5+.5*cos(sw*3.),2.5);
