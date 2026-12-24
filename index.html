@@ -789,10 +789,13 @@ const audio = $('a');
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 const THEMES = [
-  ['blackhole', 'Black hole'], ['nebula', 'Nebula'], ['galaxy', 'Galaxy'],
-  ['aurora', 'Aurora'], ['warp', 'Warp'], ['silver', 'Silver'],
+  ['blackhole', 'Black hole'], ['nebula', 'Nebula'], ['galaxy', 'Spiral galaxy'],
+  ['aurora', 'Aurora'], ['warp', 'Warp field'], ['silver', 'Silver singularity'],
   ['wormhole', 'Wormhole'], ['pulsar', 'Pulsar'], ['sun', 'Solar storm'],
-  ['particles', 'Vortex'], ['anime', 'Anime VHS']
+  ['particles', 'Vortex'], ['elliptical', 'Elliptical galaxy'],
+  ['irregular', 'Irregular galaxy'], ['supernova', 'Supernova remnant'],
+  ['planetary', 'Planetary nebula'], ['cosmicweb', 'Cosmic web'],
+  ['anime', 'Anime VHS']
 ];
 
 const PLANETS = [
@@ -1283,11 +1286,11 @@ function render() {
 
     const pVisual = el('div', null, 'panel');
     pVisual.append(
-      el('h3', 'Space Theme & Telemetry'),
+      el('h3', 'Deep Space Environments & Telemetry'),
       choiceRow('Space theme', 'theme', THEMES),
       choiceRow('Record planet', 'planet', PLANETS),
       choiceRow('Ring density', 'ringDensity', [['dense', 'Dense'], ['normal', 'Normal'], ['minimal', 'Minimal'], ['off', 'Off']]),
-      choiceRow('Visualizer style', 'vizStyle', [['bars', 'Bars'], ['line', 'Line Wave'], ['dots', 'Dots'], ['off', 'Off']]),
+      choiceRow('Visualizer style', 'vizStyle', [['bars', 'Spectrum Bars'], ['line', 'Line Wave'], ['dots', 'Orbit Dots'], ['mirror', 'Mirror Pulse'], ['ribbon', 'Frequency Ribbon'], ['off', 'Off']]),
       choiceRow('Crosshairs & ticks', 'showCrosshairs', [[true, 'On'], [false, 'Off']]),
       choiceRow('Constellation nodes', 'showNodes', [[true, 'On'], [false, 'Off']]),
       choiceRow('Comets on beat', 'comets', [[true, 'On'], [false, 'Off']])
@@ -1552,6 +1555,10 @@ float hw=rg(cs(av*1.+t*.5)*1.4+vec2(dv*20.-fb(cs(av)*3.+t*.2)*3.,dv*9.));
 col+=mix(a,hot,smoothstep(.8,.36,dv))*rim*(.45+hw*2.8)*(top+.15)+wh*pow(rim*hw,3.)*top;
 col+=a*.45*exp(-abs(dv-.45)*3.5);col*=smoothstep(.325,.355,dv);
 col+=wh*exp(-abs(dv-.355)*85.)*1.5+a*exp(-abs(dv-.4)*110.);
+// Narrow photon ring and faint secondary lensed image rings.
+col+=wh*exp(-abs(dv-.338)*190.)*.75;
+col+=mix(a,wh,.65)*exp(-abs(dv-.372)*72.)*.38;
+col+=a*exp(-abs(dv-.425)*34.)*.22;
 if(v.y<0.)col=col*(1.-min(disk,1.)*.8)+dc;else col+=dc*smoothstep(.33,.37,dv);
 col+=mix(a,wh,.4)*exp(-abs(v.y)*34.)*exp(-abs(v.x)*1.1)*smoothstep(.3,.6,dv)*(.5+bt);}
 else if(md==1){vec2 p=u*1.15;vec2 q=vec2(fb(p+t*.07),fb(p+5.2-t*.06));vec2 s=vec2(fb(p+q*3.+t*.03),fb(p+q*3.+8.));float f=fb(p+s*3.);float fl=rg(p*1.6+s*3.5);
@@ -1586,6 +1593,54 @@ float loop=pow(rg(u*2.6+vec2(fb(u*3.+t*.3),-t*.25)*2.),2.);col+=vec3(1.,.55,.15)
 else if(md==9){vec2 q=vec2(u.x,u.y*2.1);float e=length(q),g=atan(q.y,q.x);for(int i=0;i<4;i++){float fi=float(i);vec2 p=vec2((g+t*(.5+fi*.2)/(e+.3))*(20.+fi*13.),e*(20.+fi*10.));vec2 c=floor(p);
 col+=step(.68-bt*.2,h(c+fi*7.))*smoothstep(.45,.0,length((fract(p)-.5)*vec2(.55,1.4)))*smoothstep(.38,.6,e)*smoothstep(2.3,.6,e)*mix(mix(a,hot,h(c)),wh,step(.85,h(c+2.)))*(1.4+bt);}
 col+=mix(a,hot,.4)*rg(cs(g+2./(e+.2)-t)*2.+e*6.)*exp(-abs(e-.8)*2.5)*.7;col*=smoothstep(.32,.36,d);col+=mix(a,wh,.5)*(exp(-abs(d-.36)*55.)*1.6+exp(-abs(d-.42)*9.)*.5)*(1.+bt);}
+else if(md==10){ // Elliptical galaxy: dense oval core and smooth stellar halo.
+vec2 q=vec2(u.x,u.y*1.55);float e=length(q);
+float halo=exp(-e*1.25)*(.22+.78*fb(q*3.2+vec2(t*.012,0.)));
+float core=exp(-e*8.5),grain=rg(q*18.+vec2(t*.025,0.));
+col+=mix(vec3(.55,.42,.28),a,.38)*halo*(.65+grain*1.1);
+col+=mix(hot,wh,core)*core*2.6;
+col+=wh*pow(grain,4.)*exp(-e*1.4)*.8+st(q*42.)*exp(-e*.7)*1.3;
+}
+else if(md==11){ // Irregular galaxy: asymmetric star-forming knots and turbulent gas.
+vec2 q=u*1.15+vec2(fb(u*2.+t*.025),fb(u*2.7+8.-t*.02))*.38;
+float cloud=fb(q*3.2+vec2(t*.035,-t*.018));
+float fil=rg(q*7.+vec2(fb(q*3.),t*.04));
+float knots=pow(max(0.,fil),3.)*smoothstep(2.5,.15,length(q));
+col+=mix(vec3(.08,.25,.72),a,cloud)*cloud*1.3*smoothstep(2.8,.2,length(q));
+col+=mix(vec3(1.,.24,.48),wh,fil)*knots*2.2;
+col+=wh*pow(knots,2.)*1.5+st(q*28.)*smoothstep(2.4,.2,length(q))*1.4;
+}
+else if(md==12){ // Supernova remnant: expanding filamentary shell and shock fronts.
+float e=length(u),an=atan(u.y,u.x);
+float turbulence=rg(vec2(an*8.+t*.08,e*8.-t*.12));
+float shell=exp(-abs(e-(.92+.035*sin(an*5.+t*.08)+.025*(fb(vec2(an*3.,t*.03))-.5)))*24.);
+float inner=exp(-abs(e-.68)*7.)*fb(u*5.+t*.025);
+col+=mix(vec3(.1,.45,1.),a,.55)*shell*(.25+turbulence*1.8);
+col+=mix(vec3(1.,.18,.38),hot,.5)*pow(shell,2.)*1.4;
+col+=vec3(.12,.35,.9)*inner*.65+wh*pow(shell,3.)*.7;
+col+=st(u*24.)*smoothstep(2.3,.35,e);
+}
+else if(md==13){ // Planetary nebula: layered ionized gas shells around a compact star.
+vec2 q=vec2(u.x*1.35,u.y*.82);float e=length(q),an=atan(q.y,q.x);
+float ripple=fb(vec2(an*3.5+t*.025,e*5.));
+float shell=exp(-abs(e-(.72+.12*cos(an*2.)+.035*(ripple-.5)))*28.);
+float inner=exp(-abs(e-.43)*18.);
+vec3 teal=vec3(.08,.82,.78),mag=vec3(.72,.28,1.);
+col+=mix(teal,a,.5)*shell*(.35+rg(q*12.)*2.);
+col+=mag*inner*.8+wh*pow(shell,3.)*1.1;
+col+=wh*exp(-e*18.)*2.8+hot*exp(-e*4.)*.5;
+col+=st(q*30.)*smoothstep(2.2,.35,e);
+}
+else if(md==14){ // Cosmic web: filaments connect dense galaxy-cluster nodes.
+vec2 q=u*1.15;float n1=fb(q*2.1+vec2(t*.008,0.));
+float n2=fb(q*3.8+vec2(7.3,-t*.009));
+float ridges=pow(1.-abs(2.*fb(q*4.5+vec2(n1*2.,n2*2.))-1.),8.);
+float nodes=pow(max(0.,fb(q*2.2+vec2(4.1,8.))-.48),3.);
+float fade=exp(-length(q)*.22);
+col+=mix(vec3(.12,.3,.85),a,.55)*ridges*fade*.9;
+col+=mix(a,vec3(.9,.55,1.),n1)*nodes*3.5;
+col+=wh*pow(nodes,2.)*2.2+st(q*36.)*fade*.75;
+}
 else{float li=floor(gl_FragCoord.y/3.);vec2 v=u+vec2(step(.98,h(vec2(li,floor(t*9.))))*.1,0.);vec2 q=vec2(v.x+v.y*.3,v.y*3.);float e=length(q),g=atan(q.y,q.x)+2./(e+.3)-t*1.7;
 float f=fb(cs(g)*2.+e*6.)+rg(cs(g)*3.+e*9.)*.35;float disk=step(.45,e)*step(e,2.);vec3 ink=a*step(.45,f)+mix(a,hot,.7)*step(.62,f)*.7+wh*step(.8,f);
 float dv=length(v);col+=a*step(.36,dv)*step(dv,.52)*.9+wh*step(abs(dv-.36),.014)+mix(a,wh,.4)*step(abs(dv-.6-.02*sin(an*9.+t*6.)),.008);col*=step(.35,dv);
@@ -1633,7 +1688,7 @@ gl_FragColor=vec4(col,1.);}
     $('hud-pulse-fill').style.width = Math.min(100, Math.floor(pulse * 100)) + '%';
 
     const x = parseInt(S.acc.slice(1), 16) || 0x38bdf8;
-    const state = [w, h, S.theme, S.acc, S.bright, S.stars, S.mono, S.comets].join();
+    const state = [w, h, S.theme, S.acc, S.bright, S.stars, S.mono, S.comets, S.vizStyle].join();
     if (!S.live && pulse < 0.02 && ms - shock > 900 && state === seen) return;
     seen = state;
     g.uniform2f(U.r, w, h);
@@ -1658,11 +1713,19 @@ gl_FragColor=vec4(col,1.);}
 (() => {
   const cc = $('constellation'), cx2 = cc.getContext('2d');
   const wc = $('wave'), wx = wc.getContext('2d');
-  const NODES = Array.from({ length: 20 }, (_, i) => ({
-    angle: (i / 20) * Math.PI * 2,
-    dist: 0.2 + (i % 4) * 0.095,
-    speed: (i % 2 === 0 ? 1 : -1) * (0.04 + (i % 3) * 0.02),
-    r: 1.5 + (i % 2) * 0.8
+  const NODES = Array.from({ length: 54 }, (_, i) => ({
+    angle: (i / 54) * Math.PI * 2 + Math.sin(i * 12.7) * .08,
+    dist: 0.13 + ((i * 17) % 39) / 100,
+    speed: (i % 2 === 0 ? 1 : -1) * (0.025 + (i % 5) * 0.014),
+    r: 0.8 + (i % 4) * 0.55,
+    phase: i * 2.399
+  }));
+  const DUST = Array.from({ length: 115 }, (_, i) => ({
+    x: ((i * 73.17) % 997) / 997,
+    y: ((i * 191.31) % 991) / 991,
+    z: .25 + ((i * 37) % 75) / 100,
+    phase: i * 1.73,
+    size: .45 + (i % 4) * .32
   }));
 
   function resize() {
@@ -1680,6 +1743,24 @@ gl_FragColor=vec4(col,1.);}
     const t = ms * 0.001 * (S.live ? S.speed : 0);
     const w = cc.width, h = cc.height, cx = w * 0.5, cy = h * 0.46, base = Math.min(w, h);
     cx2.clearRect(0, 0, w, h);
+
+    const beat = Math.min(1, getBeat() * S.beat);
+    if (S.layout !== 'classic') {
+      // Deep star field: slow parallax drift with tiny beat-lit dust points.
+      cx2.save();
+      cx2.globalCompositeOperation = 'lighter';
+      for (const d of DUST) {
+        const drift = t * (.0015 + d.z * .002);
+        const x = ((d.x * w + Math.sin(d.phase + t * .08) * 5 + drift * 24) % w + w) % w;
+        const y = ((d.y * h + Math.cos(d.phase * .7 + t * .05) * 4) % h + h) % h;
+        const twinkle = .28 + .45 * (.5 + .5 * Math.sin(d.phase + t * .7)) + beat * .35;
+        cx2.fillStyle = `rgba(205,225,255,${twinkle * (0.35 + d.z * .65)})`;
+        cx2.beginPath();
+        cx2.arc(x, y, d.size * (1 + beat * .8), 0, Math.PI * 2);
+        cx2.fill();
+      }
+      cx2.restore();
+    }
 
     if (S.ringDensity !== 'off' && S.layout !== 'classic') {
       cx2.save();
@@ -1724,18 +1805,27 @@ gl_FragColor=vec4(col,1.);}
 
       if (S.showNodes) {
         const pts = NODES.map(n => {
-          const a = n.angle + t * n.speed, r = base * n.dist;
-          return { x: Math.cos(a) * r, y: Math.sin(a) * r, r: n.r };
+          const a = n.angle + t * n.speed, r = base * n.dist * (1 + beat * .018 * Math.sin(n.phase));
+          return { x: Math.cos(a) * r, y: Math.sin(a) * r, r: n.r * (1 + beat * .9), phase: n.phase };
         });
-        cx2.strokeStyle = 'rgba(56,189,248,0.14)';
+        cx2.strokeStyle = `rgba(105,180,255,${.07 + beat * .12})`;
         cx2.beginPath();
         pts.forEach((p, i) => {
           const p2 = pts[(i + 1) % pts.length];
           cx2.moveTo(p.x, p.y); cx2.lineTo(p2.x, p2.y);
         });
         cx2.stroke();
-        cx2.fillStyle = S.acc;
-        pts.forEach(p => { cx2.beginPath(); cx2.arc(p.x, p.y, p.r, 0, Math.PI * 2); cx2.fill(); });
+        pts.forEach(p => {
+          const glow = .45 + .45 * (.5 + .5 * Math.sin(t * 1.8 + p.phase)) + beat * .4;
+          cx2.fillStyle = S.acc;
+          cx2.globalAlpha = Math.min(1, glow);
+          cx2.beginPath(); cx2.arc(p.x, p.y, p.r, 0, Math.PI * 2); cx2.fill();
+          if (beat > .12) {
+            cx2.globalAlpha = beat * .25;
+            cx2.beginPath(); cx2.arc(p.x, p.y, p.r * (2.5 + beat * 3), 0, Math.PI * 2); cx2.fill();
+          }
+        });
+        cx2.globalAlpha = 1;
       }
       cx2.restore();
     }
@@ -1744,17 +1834,36 @@ gl_FragColor=vec4(col,1.);}
     const ww = wc.width, wh = wc.height;
     wx.clearRect(0, 0, ww, wh);
     if (S.vizStyle !== 'off' && S.layout !== 'classic') {
-      const bars = 40, bw = ww / bars, bval = getBeat();
-      wx.fillStyle = S.acc; wx.strokeStyle = S.acc; wx.lineWidth = 1.6;
-      if (S.vizStyle === 'line') wx.beginPath();
+      const bars = 64, bw = ww / bars, bval = Math.min(1, getBeat() * S.beat);
+      wx.fillStyle = S.acc; wx.strokeStyle = S.acc; wx.lineWidth = 1.7;
+      wx.shadowColor = S.acc; wx.shadowBlur = 3 + bval * 10;
+      if (S.vizStyle === 'line' || S.vizStyle === 'ribbon') wx.beginPath();
       for (let i = 0; i < bars; i++) {
-        const amp = loud ? Math.min(1, (loud[(audio.currentTime * 50 | 0) + (i - 20) * 3] || 0) / loudMax) : 0;
-        const bh = Math.max(2, amp * wh * 0.9), x = i * bw;
-        if (S.vizStyle === 'bars') wx.fillRect(x + 1, wh - bh, Math.max(1, bw - 2), bh);
-        else if (S.vizStyle === 'dots') { wx.beginPath(); wx.arc(x + bw * 0.5, wh - bh, 2, 0, Math.PI * 2); wx.fill(); }
-        else if (S.vizStyle === 'line') { if (i === 0) wx.moveTo(x, wh - bh); else wx.lineTo(x, wh - bh); }
+        const sample = loud ? (loud[(audio.currentTime * 50 | 0) + (i - 32) * 2] || 0) / loudMax : 0;
+        const amp = Math.min(1, sample);
+        const bh = Math.max(1.5, amp * wh * .92), x = i * bw;
+        if (S.vizStyle === 'bars') wx.fillRect(x + .7, wh - bh, Math.max(1, bw - 1.4), bh);
+        else if (S.vizStyle === 'dots') {
+          const y = wh * .5 - Math.sin(i * .22 + ms * .002) * bh * .42;
+          wx.beginPath(); wx.arc(x + bw * .5, y, 1.2 + amp * 2.2 + bval, 0, Math.PI * 2); wx.fill();
+        } else if (S.vizStyle === 'line' || S.vizStyle === 'ribbon') {
+          const y = wh * .5 - Math.sin(i * .12 + ms * .0025) * bh * (S.vizStyle === 'ribbon' ? .9 : .45);
+          if (i === 0) wx.moveTo(x, y); else wx.lineTo(x, y);
+        } else if (S.vizStyle === 'mirror') {
+          wx.fillRect(x + .7, wh * .5 - bh * .5, Math.max(1, bw - 1.4), bh);
+          wx.globalAlpha = .22;
+          wx.fillRect(x + .7, wh * .5 - bh * .8, Math.max(1, bw - 1.4), 1);
+          wx.globalAlpha = 1;
+        }
       }
-      if (S.vizStyle === 'line') wx.stroke();
+      if (S.vizStyle === 'line' || S.vizStyle === 'ribbon') {
+        wx.stroke();
+        if (S.vizStyle === 'ribbon') {
+          wx.lineTo(ww, wh * .5); wx.lineTo(0, wh * .5); wx.closePath();
+          wx.globalAlpha = .14; wx.fill(); wx.globalAlpha = 1;
+        }
+      }
+      wx.shadowBlur = 0;
     }
   }
   requestAnimationFrame(drawOverlay);
