@@ -1059,6 +1059,7 @@ async function prep() {
 }
 
 function startTrack(i, b, auto = true, at = 0) {
+  held = null; audio.loop = false;
   qi = i; cur = queue[i]; A = B = env = loud = null;
   $('ab').textContent = 'A-B loop';
   $('ab').classList.remove('on');
@@ -1411,7 +1412,7 @@ $('mute').onclick = () => { S.muted = !S.muted; keep(); };
 /* With the screen off, iOS can freeze the page the moment a song ends, so hand over just before */
 let curBlob = null;
 audio.addEventListener('timeupdate', () => {
-  if (!document.hidden || audio.paused || !nxt || B != null || eos || S.rep === 'one') return;
+  if (held !== null || !document.hidden || audio.paused || !nxt || B != null || eos || S.rep === 'one') return;
   if (S.rep === 'off' && qi === queue.length - 1) return;
   const left = audio.duration - audio.currentTime;
   if (audio.duration > 2 && left < 0.45 && nxt.i === (qi + 1) % queue.length) startTrack(nxt.i, nxt.b);
@@ -1527,10 +1528,41 @@ function resumePlay() {
   if (navigator.mediaSession) navigator.mediaSession.playbackState = audio.paused ? 'paused' : 'playing';
 }));
 if (navigator.audioSession) navigator.audioSession.type = 'playback';
+
+/* iOS puts a paused web app to sleep. While locked, "pause" plays silence instead, so AirPods can still wake the song */
+let held = null, heldSince = 0;
+const silence = (() => {
+  const n = 80000, b = new DataView(new ArrayBuffer(44 + n)), w = (o, t) => [...t].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0)));
+  w(0, 'RIFF'); b.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true);
+  b.setUint32(24, 8000, true); b.setUint32(28, 8000, true); b.setUint16(32, 1, true); b.setUint16(34, 8, true); w(36, 'data'); b.setUint32(40, n, true);
+  for (let i = 0; i < n; i++) b.setUint8(44 + i, 128);
+  return URL.createObjectURL(new Blob([b.buffer], { type: 'audio/wav' }));
+})();
+function remotePause() {
+  if (held !== null) return release(true);   // some headphones send "pause" again to mean "play"
+  want = false;
+  if (!document.hidden || !cur) return audio.pause();
+  held = audio.currentTime; heldSince = Date.now();
+  audio.loop = true; audio.src = silence; audio.play().catch(() => {});
+}
+function release(play) {
+  if (held === null) return;
+  const at = held; held = null; want = play;
+  audio.loop = false; audio.src = url; audio.playbackRate = S.rate;
+  audio.addEventListener('loadedmetadata', () => { audio.currentTime = at; }, { once: true });
+  if (play) audio.play().catch(() => {});
+}
+const onTime = audio.ontimeupdate;
+audio.ontimeupdate = e => {
+  if (held === null) return onTime && onTime.call(audio, e);
+  if (Date.now() - heldSince > 30 * 60000) release(false);   // give up after 30 minutes to save battery
+};
+audio.addEventListener('playing', () => { if (held !== null && navigator.mediaSession) navigator.mediaSession.playbackState = 'paused'; });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) release(false); });
 if (navigator.mediaSession) {
   for (const [n, f] of Object.entries({
-    play: () => resumePlay(),
-    pause: () => { want = false; audio.pause(); },
+    play: () => held === null ? resumePlay() : release(true),
+    pause: () => remotePause(),
     nexttrack: nextTrack,
     previoustrack: prevTrack,
     seekto: d => audio.currentTime = d.seekTime
