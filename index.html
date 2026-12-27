@@ -1506,10 +1506,30 @@ document.addEventListener('keydown', e => {
   else if (e.key.toLowerCase() === 's') { $('shuf').click(); }
 });
 
+/* AirPods play after a pause with the screen off: iOS may have dropped the song, so reload it at the same spot */
+function resumePlay() {
+  want = true;
+  if (navigator.audioSession) navigator.audioSession.type = 'playback';
+  const at = audio.currentTime;
+  let reloaded = false;
+  const reload = () => {
+    if (reloaded || !want || !url) return;
+    reloaded = true;
+    audio.src = url;
+    audio.addEventListener('loadedmetadata', () => { audio.currentTime = at; }, { once: true });
+    audio.playbackRate = S.rate;
+    audio.play().catch(() => {});
+  };
+  audio.play().catch(reload);
+  setTimeout(() => { if (want && (audio.paused || audio.currentTime === at)) reload(); }, 800);
+}
+['play', 'pause'].forEach(n => audio.addEventListener(n, () => {
+  if (navigator.mediaSession) navigator.mediaSession.playbackState = audio.paused ? 'paused' : 'playing';
+}));
 if (navigator.audioSession) navigator.audioSession.type = 'playback';
 if (navigator.mediaSession) {
   for (const [n, f] of Object.entries({
-    play: () => { want = true; audio.play(); },
+    play: () => resumePlay(),
     pause: () => { want = false; audio.pause(); },
     nexttrack: nextTrack,
     previoustrack: prevTrack,
